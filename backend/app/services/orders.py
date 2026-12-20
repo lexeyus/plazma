@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -8,11 +9,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import Settings
-from app.domain.demo_states import DemoOrderSpec, build_demo_order_specs
+from app.domain.demo_states import (
+    CLARIFICATION_PRESETS,
+    DemoOrderSpec,
+    build_demo_order_specs,
+)
 from app.domain.workflow import can_demo_pay, can_edit_order
-from app.errors import InvoiceError, OrderConflictError, OrderNotFoundError, OrderValidationError
-from app.models import DemoSession, Invoice, Order, OrderItem, utcnow
+from app.errors import (
+    InvoiceError,
+    OrderConflictError,
+    OrderNotFoundError,
+    OrderValidationError,
+)
+from app.models import DemoSession, Invoice, Order, OrderItem, OrderItemOption, utcnow
 from app.schemas import (
+    ClarificationOptionOut,
+    ConfirmClarificationIn,
     EditOrderIn,
     InvoiceOut,
     OrderItemOut,
@@ -30,6 +42,9 @@ from app.services.seed import SeedOrder, load_seed
 
 EDITABLE_ITEM_STATUSES = frozenset({"matched", "removed"})
 FINAL_TOTAL_WORKFLOW_STATUSES = frozenset({"offer_ready", "processing", "shipped", "completed"})
+INVOICE_AVAILABLE_WORKFLOW_STATUSES = frozenset(
+    {"offer_ready", "processing", "shipped", "completed", "cancelled"}
+)
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -89,8 +104,26 @@ def _build_seed_order(seed: SeedOrder, session_id: str, spec: DemoOrderSpec) -> 
     for seed_item in seed.items:
         status = state.item_10_status if seed_item.position == 10 else seed_item.status
         _new_item(seed_item, order, status=status)
-    if spec.number == seed.number:
-        order.invoices.append(_initial_invoice(seed, spec.created_at))
+    for item in order.items:
+        if item.position not in state.clarification_positions:
+            continue
+        preset = CLARIFICATION_PRESETS[item.position]
+        item.status = "clarification"
+        item.clarification_question = preset.question
+        item.supplier_name = None
+        item.supplier_sku = None
+        item.unit_price_kopecks = None
+        item.shipping_eta = None
+        for sort_order, option in enumerate(preset.options, start=1):
+            item.clarification_options.append(
+                OrderItemOption(
+                    sort_order=sort_order,
+                    title=option.title,
+                    supplier_sku=option.supplier_sku,
+                    unit_price_kopecks=option.unit_price_kopecks,
+                    shipping_eta=option.shipping_eta,
+                )
+            )
     return order
 
 
@@ -98,20 +131,22 @@ def _seed_demo_cabinet(db: Session, session_id: str, settings: Settings) -> Demo
     seed = load_seed(settings.seed_dir)
     session_row = db.get(DemoSession, session_id)
     if session_row is None:
-        session_row = DemoSession(id=session_id)
+        created_at = utcnow()
+        session_row = DemoSession(id=session_id, created_at=created_at, last_seen_at=created_at)
         db.add(session_row)
+    anchor = _as_utc(session_row.created_at) if session_row.created_at is not None else utcnow()
 
     created: list[tuple[DemoOrderSpec, Order]] = []
-    for spec in build_demo_order_specs(utcnow()):
+    for spec in build_demo_order_specs(anchor):
         order = _build_seed_order(seed, session_id, spec)
         db.add(order)
         created.append((spec, order))
     db.flush()
 
-    # The source order keeps the supplied PDF byte-for-byte. Every derived
-    # request gets its own training invoice with the matching number and date.
+    # Invoices exist only once an offer exists. Sourcing and clarification
+    # requests have no invoice until a proposal is formed.
     for spec, order in created:
-        if spec.number == seed.number:
+        if order.workflow_status not in INVOICE_AVAILABLE_WORKFLOW_STATUSES:
             continue
         invoice = generate_revised_invoice(
             order,
@@ -171,6 +206,12 @@ def current_invoice(order: Order) -> Invoice:
     return max(order.invoices, key=lambda invoice: invoice.revision)
 
 
+def available_invoice(order: Order) -> Invoice | None:
+    if order.workflow_status not in INVOICE_AVAILABLE_WORKFLOW_STATUSES or not order.invoices:
+        return None
+    return current_invoice(order)
+
+
 def invoice_path_for_order(order: Order, settings: Settings) -> Path:
     return resolve_invoice_path(current_invoice(order), settings)
 
@@ -190,8 +231,10 @@ def _total_is_final(workflow_status: str, counts: Counter[str]) -> bool:
     return workflow_status in FINAL_TOTAL_WORKFLOW_STATUSES and counts.get("pending", 0) == 0
 
 
-def _invoice_out(order: Order) -> InvoiceOut:
-    invoice = current_invoice(order)
+def _invoice_out(order: Order) -> InvoiceOut | None:
+    invoice = available_invoice(order)
+    if invoice is None:
+        return None
     return InvoiceOut(
         number=invoice.number,
         revision=invoice.revision,
@@ -223,6 +266,17 @@ def order_to_dto(order: Order) -> OrderOut:
                 shipping_eta=item.shipping_eta,
                 status=item.status,
                 image_url=f"/images/products/{item.image_key}.webp",
+                clarification_question=item.clarification_question,
+                clarification_options=[
+                    ClarificationOptionOut(
+                        id=option.id,
+                        title=option.title,
+                        supplier_sku=option.supplier_sku,
+                        unit_price_kopecks=option.unit_price_kopecks,
+                        shipping_eta=option.shipping_eta,
+                    )
+                    for option in item.clarification_options
+                ],
             )
         )
 
@@ -237,6 +291,7 @@ def order_to_dto(order: Order) -> OrderOut:
         pending_count=counts.get("pending", 0),
         not_offered_count=counts.get("not_offered", 0),
         removed_count=counts.get("removed", 0),
+        clarification_count=counts.get("clarification", 0),
         total_kopecks=total_kopecks,
         total_is_final=_total_is_final(order.workflow_status, counts),
         can_edit=can_edit_order(order.workflow_status, order.payment_status),
@@ -275,6 +330,7 @@ def order_to_summary(order: Order) -> OrderSummaryOut:
         pending_count=counts.get("pending", 0),
         not_offered_count=counts.get("not_offered", 0),
         removed_count=counts.get("removed", 0),
+        clarification_count=counts.get("clarification", 0),
         total_kopecks=total_kopecks,
         total_is_final=_total_is_final(order.workflow_status, counts),
         preview_items=preview,
@@ -337,6 +393,85 @@ def apply_order_edit(db: Session, order: Order, payload: EditOrderIn, settings: 
 
     db.refresh(order)
     return order
+
+
+def confirm_clarification(
+    db: Session, order: Order, payload: ConfirmClarificationIn, settings: Settings
+) -> Order:
+    if order.workflow_status != "clarification":
+        raise OrderConflictError("Уточнение уже не требуется: заявка изменила статус.")
+    if payload.expected_revision != order.offer_revision:
+        raise OrderConflictError("Заказ уже изменился. Обновите страницу и попробуйте снова.")
+
+    clarification_items = {item.position: item for item in order.items if item.status == "clarification"}
+    choices = {choice.position: choice.option_id for choice in payload.choices}
+    if set(choices) != set(clarification_items):
+        raise OrderValidationError("Выберите вариант для каждой уточняемой позиции и только для них.")
+
+    resolved: list[tuple[OrderItem, OrderItemOption | None]] = []
+    for position, item in clarification_items.items():
+        option_id = choices[position]
+        if option_id is None:
+            resolved.append((item, None))
+            continue
+        option = next((entry for entry in item.clarification_options if entry.id == option_id), None)
+        if option is None:
+            raise OrderValidationError("Выбранный вариант не относится к этой позиции.")
+        resolved.append((item, option))
+
+    has_matched_after = any(item.status == "matched" for item in order.items) or any(
+        option is not None for _, option in resolved
+    )
+    if not has_matched_after:
+        raise OrderValidationError("В заказе должна остаться хотя бы одна оценённая позиция.")
+
+    for item, option in resolved:
+        if option is None:
+            item.status = "removed"
+            item.supplier_name = None
+            item.supplier_sku = None
+            item.unit_price_kopecks = None
+            item.shipping_eta = None
+        else:
+            item.status = "matched"
+            item.supplier_name = option.title
+            item.supplier_sku = option.supplier_sku
+            item.unit_price_kopecks = option.unit_price_kopecks
+            item.shipping_eta = option.shipping_eta
+        item.clarification_question = None
+        item.clarification_options.clear()
+
+    order.workflow_status = "offer_ready"
+    order.updated_at = utcnow()
+    revision = max((invoice.revision for invoice in order.invoices), default=-1) + 1
+    db.flush()
+
+    try:
+        generated = generate_revised_invoice(order, revision, settings)
+        order.invoices.append(generated)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        generated_path = settings.data_dir / f"invoices/{order.id}/revision-{revision}.pdf"
+        generated_path.unlink(missing_ok=True)
+        raise InvoiceError("Не удалось сформировать предложение. Попробуйте ещё раз.") from exc
+
+    db.refresh(order)
+    return order
+
+
+def reset_demo_cabinet(db: Session, session_id: str, settings: Settings) -> DemoSession:
+    """Delete this browser session's mutable data and seed the original set again."""
+    session_row = db.get(DemoSession, session_id)
+    if session_row is None:
+        return _seed_demo_cabinet(db, session_id, settings)
+
+    orders = list(db.scalars(select(Order).where(Order.session_id == session_id)).all())
+    for order in orders:
+        shutil.rmtree(settings.data_dir / "invoices" / str(order.id), ignore_errors=True)
+        db.delete(order)
+    db.flush()
+    return _seed_demo_cabinet(db, session_id, settings)
 
 
 def demo_pay_order(db: Session, order: Order, expected_revision: int) -> Order:

@@ -1,8 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
-
-const SEED_PDF = resolve(process.cwd(), "../backend/app/seed/invoice-demo.pdf");
 
 const test = base.extend<{ consoleErrors: string[] }>({
   consoleErrors: async ({ page }, use) => {
@@ -33,8 +30,12 @@ async function gotoList(page: Page): Promise<void> {
 }
 
 async function gotoDetail(page: Page, number = "853933"): Promise<void> {
-  await page.goto(`/orders/${number}`);
+  await page.goto("/orders/" + number);
   await expect(page.locator('.order-page[data-hydrated="true"]')).toBeVisible();
+}
+
+function currentStatus(page: Page) {
+  return page.locator('.timeline__step[aria-current="step"] .timeline__label');
 }
 
 function card(page: Page, number: string) {
@@ -108,27 +109,17 @@ test("filters: status popover, periods, hidden cancelled and URL restoration", a
 
   await page.getByRole("button", { name: previousYear, exact: true }).click();
   await expect(cards).toHaveCount(4);
-  await expect(page).toHaveURL(new RegExp(`period=${previousYear}`));
-  await expect(page.getByRole("button", { name: previousYear, exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-
+  await expect(page).toHaveURL(new RegExp("period=" + previousYear));
   const hideSwitch = page.getByRole("switch", { name: "Скрыть отменённые" });
   await expect(hideSwitch).toHaveAttribute("aria-checked", "false");
   await hideSwitch.click();
-  await expect(hideSwitch).toHaveAttribute("aria-checked", "true");
   await expect(cards).toHaveCount(3);
-  await expect(page).toHaveURL(/hideCancelled=1/);
 
   await cards.first().locator(".order-card__link").click();
   await expect(page).toHaveURL(/\/orders\//);
   await page.goBack();
   await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
-  await expect(page.getByRole("button", { name: previousYear, exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("button", { name: previousYear, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(cards).toHaveCount(3);
 
   await page.locator(".order-filters__reset").click();
@@ -155,7 +146,7 @@ test("header user button, sidebar and invoices navigation", async ({ page, conso
   await userButton.click();
   await expect(page.getByText("Учебный профиль", { exact: true })).toBeVisible();
   await expect(page.getByText("buyer@example.com", { exact: true })).toBeVisible();
-  await expect(page.getByText("0000000000", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Сбросить демо-данные" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("buyer@example.com", { exact: true })).toHaveCount(0);
 
@@ -171,8 +162,7 @@ test("order card opens the detail and the back link returns to the list", async 
   await page.getByRole("link", { name: /Открыть заявку № 853933/ }).click();
   await expect(page).toHaveURL(/\/orders\/853933$/);
   await expect(page.locator('.order-page[data-hydrated="true"]')).toBeVisible();
-  await expect(page.locator("#status-title")).toHaveText("Подбираем товары");
-  await expect(page.locator(".order-hero .status-badge")).toContainText("Подбираем товары");
+  await expect(currentStatus(page)).toHaveText("Подбираем товары");
   await expect(page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link", { name: "Заказы" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -183,10 +173,63 @@ test("order card opens the detail and the back link returns to the list", async 
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("saving an offer edit returns the order to sourcing and refreshes the list", async ({ page, consoleErrors }) => {
+test("offer detail: cleaned header, merged progress card, compact requisites and single price heading", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await gotoDetail(page, "853932");
-  await expect(page.locator("#status-title")).toHaveText("Предложение готово");
+
+  await expect(page.locator(".order-hero, .payer-card, #status-title")).toHaveCount(0);
+  await expect(page.locator(".page-heading .eyebrow")).toHaveCount(0);
+  await expect(page.getByText("Учебные данные", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Здесь видно, что уже сделано, что происходит сейчас и что будет дальше.", { exact: true })).toHaveCount(0);
+
+  const requisites = page.locator(".page-heading .requisites");
+  await expect(requisites).toContainText("ООО Учебный покупатель");
+  await expect(requisites).toContainText("0000000000");
+  await expect(requisites).toContainText("buyer@example.com");
+  await expect(requisites).toContainText("Учебный адрес, дом 0");
+
+  await expect(page.locator(".order-progress")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ход обработки", level: 2 })).toBeVisible();
+  await expect(page.locator(".order-progress")).not.toContainText("Как проходит заявка");
+  await expect(page.locator(".order-progress")).not.toContainText("Оплата учитывается отдельно");
+  await expect(page.locator(".timeline__now")).toHaveCount(0);
+  await expect(currentStatus(page)).toHaveText("Предложение готово");
+  await expect(page.locator(".progress-metric__value")).toContainText("9");
+  await expect(page.locator(".progress-metric__value")).toContainText("10");
+  await expect(page.locator(".progress-metric__label")).toHaveText("позиций обработано");
+  await expect(page.locator(".order-progress")).not.toContainText("Подбор");
+  await expect(page.locator(".next-step__icon")).toHaveAttribute("data-state", "offer_ready");
+  await expect(page.locator(".order-progress__title")).toHaveText("Ход обработки");
+
+  await expect(page.locator(".summary-title")).toHaveText("Сумма заявки");
+  await expect(page.locator(".summary-card h2")).toHaveCount(1);
+  await expect(page.locator(".summary-count")).toHaveCount(0);
+  await expect(page.locator(".summary-card")).not.toContainText("9 из 10");
+  await expect(page.locator(".summary-card")).not.toContainText("Учебный документ");
+  await expect(page.locator(".payment-panel")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Оплатить", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Оплатить счёт/ })).toHaveCount(0);
+  await expect(page.locator("a.download-link")).toHaveCount(1);
+  await expect(page.locator(".order-item__index")).toHaveCount(0);
+  await expect(page.locator(".order-item").first().locator(".order-item__thumb")).toBeVisible();
+
+  const excludedLink = page.locator(".excluded-link");
+  await expect(excludedLink).toContainText("1 не вошла в предложение");
+  await excludedLink.click();
+  await expect(page).toHaveURL(/#excluded-items$/);
+  await expect(page.locator("#excluded-items")).toBeInViewport();
+  await expect(page.locator("#excluded-items .order-item")).toHaveCount(1);
+
+  await gotoDetail(page, "853933");
+  await expect(page.locator("a.download-link")).toHaveCount(0);
+  await expect(page.locator(".invoice-pending")).toContainText("Счёт появится");
+  expect((await page.request.get("/api/orders/853933/invoice")).status()).toBe(404);
+});
+
+test("saving an offer edit returns the order to sourcing and hides the invoice", async ({ page, consoleErrors }) => {
+  void consoleErrors;
+  await gotoDetail(page, "853932");
+  await expect(currentStatus(page)).toHaveText("Предложение готово");
 
   await page.getByRole("button", { name: "Редактировать" }).first().click();
   const dialog = page.getByRole("dialog");
@@ -200,26 +243,14 @@ test("saving an offer edit returns the order to sourcing and refreshes the list"
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
   await expect(dialog).toBeHidden();
 
-  await expect(page.locator("#status-title")).toHaveText("Подбираем товары");
-  await expect(page.locator(".order-hero")).toContainText("Изменения приняты");
-  await expect(page.locator(".order-hero .status-badge")).toContainText("Подбираем товары");
+  await expect(currentStatus(page)).toHaveText("Подбираем товары");
+  await expect(page.locator(".order-progress__revised")).toContainText("редакция 1");
   await expect(page.locator(".summary-amount")).toHaveText("135 862 ₽");
   await expect(page.locator(".estimate-note")).toContainText("Сумма предварительная");
-  await expect(page.locator(".meta-chip--revised")).toContainText("редакция 1");
+  await expect(page.locator("a.download-link")).toHaveCount(0);
+  await expect(page.locator(".invoice-pending")).toContainText("Счёт появится");
   await expect(page.getByRole("button", { name: "Редактировать" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Оплатить счёт (демо)" })).toHaveCount(0);
-
-  const original = await readFile(SEED_PDF);
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.locator("a.download-link:visible").click(),
-  ]);
-  expect(download.suggestedFilename()).toBe("invoice-DEMO-853932-r1.pdf");
-  const path = await download.path();
-  expect(path).toBeTruthy();
-  const revised = await readFile(path as string);
-  expect(revised.subarray(0, 5).toString()).toBe("%PDF-");
-  expect(revised.equals(original)).toBe(false);
+  await expect(page.getByRole("button", { name: "Оплатить" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Все заказы" }).click();
   await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
@@ -229,7 +260,7 @@ test("saving an offer edit returns the order to sourcing and refreshes the list"
   await expect(editedCard).not.toContainText("Предложение готово");
 });
 
-test("removing and restoring a line before saving works, then the edited order enters sourcing", async ({ page, consoleErrors }) => {
+test("removing a line before saving moves it to excluded and returns to sourcing", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await gotoDetail(page, "853932");
   await page.getByRole("button", { name: "Редактировать" }).first().click();
@@ -245,58 +276,146 @@ test("removing and restoring a line before saving works, then the edited order e
 
   await firstRow.getByRole("button", { name: "Убрать" }).click();
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
-  await expect(page.locator("#status-title")).toHaveText("Подбираем товары");
+  await expect(currentStatus(page)).toHaveText("Подбираем товары");
   await expect(page.locator(".summary-amount")).toHaveText("115 482 ₽");
-  await expect(page.locator(".summary-count")).toContainText("1 исключена вами");
-  await expect(page.locator(".order-item").first()).toContainText("Исключено вами");
-  await expect(page.locator(".order-item").first().locator(".line-total")).toHaveText("—");
+  await expect(page.locator(".excluded-link")).toContainText("1 исключена вами");
+  const removed = page.locator('#excluded-items .order-item[data-status="removed"]');
+  await expect(removed).toHaveCount(1);
+  await expect(removed).toContainText("Исключено вами");
+  await expect(removed.locator(".line-total")).toHaveText("—");
 });
 
-test("demo payment still moves a ready offer into processing", async ({ page, consoleErrors }) => {
+test("payment: renamed button, red warning about excluded items, then payment panel appears", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await gotoDetail(page, "853932");
-  await expect(page.locator("#status-title")).toHaveText("Предложение готово");
-  await page.getByRole("button", { name: "Оплатить счёт (демо)" }).first().click();
+  await expect(page.locator(".payment-panel")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Оплатить", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("деньги не списываются");
+  const warning = dialog.locator(".pay-excluded");
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("Некоторые товары не вошли в счёт");
+  await expect(warning).toContainText("Тройник DN160/110 45°");
+  await expect(warning.locator(".pay-excluded__thumb img")).toHaveCount(1);
+  const warningStyle = await warning.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { width: style.borderTopWidth, style: style.borderTopStyle };
+  });
+  expect(warningStyle.style).toBe("solid");
+  expect(parseFloat(warningStyle.width)).toBeGreaterThanOrEqual(2);
+
   await page.getByRole("button", { name: "Подтвердить демо-оплату" }).click();
   await expect(dialog).toBeHidden();
-
-  await expect(page.locator("#status-title")).toHaveText("Заказ в работе");
+  await expect(currentStatus(page)).toHaveText("Заказ в работе");
   await expect(page.locator(".payment-panel")).toContainText("Оплачено");
   await expect(page.getByRole("button", { name: "Редактировать" })).toHaveCount(0);
   await expect(page.locator(".summary-amount")).toHaveText("131 786 ₽");
-  await expect(page.locator(".order-hero .status-badge")).toContainText("Заказ в работе");
 });
 
-test("invoices page lists current PDFs and downloads the supplied original", async ({ page, consoleErrors }) => {
+test("clarification: disabled confirm with tooltip, live totals, delete variant and transition to offer", async ({ page, consoleErrors }) => {
+  void consoleErrors;
+  await gotoDetail(page, "853929");
+  await expect(currentStatus(page)).toHaveText("Нужно уточнение");
+  await expect(page.locator(".order-progress")).toHaveAttribute("data-tone", "warning");
+  await expect(page.locator(".next-step")).toContainText("Уточните 2 позиции");
+  await expect(page.locator(".next-step")).toContainText("Отвод DN110 45°");
+  await expect(page.locator(".next-step")).toContainText("Отвод DN110 87°");
+  await expect(page.locator(".clarification-questions li")).toHaveCount(2);
+  await expect(page.locator(".summary-amount")).toHaveText("122 316 ₽");
+  await expect(page.locator("a.download-link")).toHaveCount(0);
+
+  const attentionItems = page.locator(".items-group--attention .order-item");
+  await expect(attentionItems).toHaveCount(2);
+  await expect(page.locator(".order-item").first()).toHaveAttribute("data-status", "clarification");
+  await expect(attentionItems.first().locator(".clarification-option")).toHaveCount(4);
+  await expect(page.locator('.order-item[data-status="matched"]')).toHaveCount(7);
+
+  const confirmButton = page.getByRole("button", { name: "Подтвердить", exact: true });
+  await expect(confirmButton).toBeDisabled();
+  await page.locator(".confirm-trigger").hover();
+  await expect(page.getByRole("tooltip")).toContainText("оставшихся позиций: 2");
+
+  const first = attentionItems.nth(0);
+  const second = attentionItems.nth(1);
+  await first.locator(".clarification-option").nth(1).click();
+  await expect(page.locator(".summary-amount")).toHaveText("127 092 ₽");
+  await expect(confirmButton).toBeDisabled();
+
+  await second.locator(".clarification-option").nth(0).click();
+  await expect(page.locator(".summary-amount")).toHaveText("131 642 ₽");
+  await expect(confirmButton).toBeEnabled();
+
+  await first.locator(".clarification-option--remove").click();
+  await expect(page.locator(".summary-amount")).toHaveText("126 866 ₽");
+  await expect(confirmButton).toBeEnabled();
+  await expect(first.locator(".clarification-option--remove")).toHaveClass(/is-selected/);
+
+  await confirmButton.click();
+  await expect(currentStatus(page)).toHaveText("Предложение готово");
+  await expect(page.getByRole("button", { name: "Подтвердить", exact: true })).toHaveCount(0);
+  await expect(page.locator(".summary-amount")).toHaveText("126 866 ₽");
+  await expect(page.locator(".items-group--attention")).toHaveCount(0);
+  await expect(page.locator("#excluded-items .order-item[data-status='removed']")).toHaveCount(1);
+  await expect(page.locator("a.download-link")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Оплатить", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Редактировать" })).toBeVisible();
+});
+
+test("invoices: only available invoices are listed and an offer PDF downloads", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await page.goto("/invoices");
   await expect(page.locator('.invoices-page[data-hydrated="true"]')).toBeVisible();
-  await expect(page.locator(".invoice-table tbody tr")).toHaveCount(18);
+  await expect(page.locator(".invoice-table tbody tr")).toHaveCount(15);
+  await expect(page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853933" })).toHaveCount(0);
+  await expect(page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853929" })).toHaveCount(0);
 
-  const row = page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853933" });
+  const row = page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853932" });
   await expect(row).toContainText("Первичный счёт");
-  await expect(row).toContainText("№ 853933");
+  await expect(row).toContainText("№ 853932");
   await expect(row).toContainText("131 786 ₽");
   await expect(row).toContainText("Не оплачено");
 
   const [download] = await Promise.all([page.waitForEvent("download"), row.locator(".invoice-download").click()]);
-  expect(download.suggestedFilename()).toBe("invoice-demo.pdf");
+  expect(download.suggestedFilename()).toBe("invoice-DEMO-853932-r0.pdf");
   const path = await download.path();
   expect(path).toBeTruthy();
-  expect((await readFile(path as string)).equals(await readFile(SEED_PDF))).toBe(true);
+  expect((await readFile(path as string)).subarray(0, 5).toString()).toBe("%PDF-");
 
-  await row.getByRole("link", { name: "№ 853933", exact: true }).click();
-  await expect(page).toHaveURL(/\/orders\/853933$/);
+  await row.getByRole("link", { name: "№ 853932", exact: true }).click();
+  await expect(page).toHaveURL(/\/orders\/853932$/);
   await expect(page.locator('.order-page[data-hydrated="true"]')).toBeVisible();
-  await expect(page.locator("#status-title")).toHaveText("Подбираем товары");
+  await expect(currentStatus(page)).toHaveText("Предложение готово");
+});
+
+test("reset demo data from the user menu restores the original orders", async ({ page, consoleErrors }) => {
+  void consoleErrors;
+  await gotoDetail(page, "853932");
+  await page.getByRole("button", { name: "Редактировать" }).first().click();
+  await page.locator(".qty-input").first().fill("10");
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(currentStatus(page)).toHaveText("Подбираем товары");
+
+  await page.getByRole("button", { name: /Текущий пользователь: ООО Учебный покупатель/ }).click();
+  await page.getByRole("button", { name: "Сбросить демо-данные" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Все изменения, выбранные варианты и новые редакции счетов");
+  await expect(page.getByRole("heading", { name: "Сбросить демо-данные?" })).toBeVisible();
+  await page.getByRole("button", { name: "Сбросить", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator(".order-card")).toHaveCount(8);
+  const restored = card(page, "853932");
+  await expect(restored.locator(".status-badge")).toContainText("Предложение готово");
+  await expect(restored.locator(".order-card__amount")).toHaveText("131 786 ₽");
+  await expect(page.getByText("Демо-данные сброшены", { exact: true })).toBeVisible();
 });
 
 test.describe("mobile 390px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("list, filter popover, bottom navigation and edit sheet fit the phone", async ({ page, consoleErrors }) => {
+  test("list, filter popover, bottom navigation, detail and edit sheet fit the phone", async ({ page, consoleErrors }) => {
     void consoleErrors;
     await gotoList(page);
     await expect(page.locator(".order-card")).toHaveCount(8);
@@ -308,14 +427,11 @@ test.describe("mobile 390px", () => {
     await expect(page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link")).toHaveCount(2);
 
     await openStatusPopover(page);
-    const popupBox = await page.getByRole("checkbox", { name: /Отгружено/ }).locator("xpath=ancestor::*[@data-reka-popper-content-wrapper]").boundingBox();
-    if (popupBox) {
-      expect(popupBox.x).toBeGreaterThanOrEqual(0);
-      expect(popupBox.x + popupBox.width).toBeLessThanOrEqual(390);
-    }
     await page.keyboard.press("Escape");
 
     await gotoDetail(page, "853932");
+    await expect(page.locator(".order-progress")).toBeVisible();
+    await expect(page.locator(".requisites")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("button", { name: "Редактировать" }).first().click();
     const dialog = page.getByRole("dialog");

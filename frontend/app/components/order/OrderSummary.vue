@@ -4,24 +4,30 @@ import { formatKopecks } from "~/utils/money";
 import {
   PAYMENT_LABELS,
   PAYMENT_TONES,
-  getCountSummary,
+  getExcludedSummary,
   getPaymentDescription,
 } from "~/utils/workflow";
 
-const props = defineProps<{ order: Order }>();
+const props = defineProps<{ order: Order; previewTotalKopecks?: number }>();
 const emit = defineEmits<{ openEdit: []; openPay: [] }>();
 
-const totalLabel = computed(() => {
-  if (props.order.workflowStatus === "cancelled") return "Сумма заявки";
-  if (props.order.pendingCount > 0) return "Итог по оценённым позициям";
-  if (!props.order.totalIsFinal) return "Предварительный итог";
-  if (props.order.workflowStatus === "offer_ready") return "Итог предложения";
-  return "Итог заказа";
-});
-
+const displayTotal = computed(() => props.previewTotalKopecks ?? props.order.totalKopecks);
 const showEstimate = computed(() => !props.order.totalIsFinal && props.order.workflowStatus !== "cancelled");
+const showPayment = computed(() => props.order.paymentStatus !== "unpaid");
+const excludedSummary = computed(() => getExcludedSummary(props.order));
+const excludedCount = computed(
+  () => props.order.removedCount + props.order.notOfferedCount + props.order.pendingCount,
+);
+const estimateText = computed(() => {
+  if (props.order.clarificationCount > 0) {
+    return "Она изменится после выбора вариантов по уточняемым позициям.";
+  }
+  if (props.order.pendingCount > 0) return "После подбора оставшихся позиций итог может измениться.";
+  return "После повторного подбора итог может измениться.";
+});
 const invoiceRevision = computed(() => {
   const invoice = props.order.invoice;
+  if (!invoice) return "";
   return invoice.revision === 0 ? "Исходный учебный счёт" : `Редакция ${invoice.revision}`;
 });
 </script>
@@ -29,22 +35,31 @@ const invoiceRevision = computed(() => {
 <template>
   <section id="payment" class="surface-card summary-card" aria-labelledby="summary-title">
     <header class="summary-card__head">
-      <p class="eyebrow">Сумма заявки</p>
-      <h2 id="summary-title" class="summary-title">{{ totalLabel }}</h2>
+      <h2 id="summary-title" class="summary-title">Сумма заявки</h2>
     </header>
 
-    <div class="summary-amount money">{{ formatKopecks(order.totalKopecks) }}</div>
-    <p class="summary-count">{{ getCountSummary(order) }}</p>
+    <div class="summary-amount money">{{ formatKopecks(displayTotal) }}</div>
+
+    <a
+      v-if="excludedCount > 0"
+      class="excluded-link"
+      href="#excluded-items"
+      :aria-label="`Перейти к позициям, которые не вошли в счёт: ${excludedSummary}`"
+    >
+      <UIcon name="i-lucide-circle-alert" aria-hidden="true" />
+      <span>{{ excludedSummary }}</span>
+      <UIcon name="i-lucide-arrow-down" aria-hidden="true" />
+    </a>
 
     <div v-if="showEstimate" class="estimate-note">
       <UIcon name="i-lucide-circle-alert" aria-hidden="true" />
       <p>
         <strong>Сумма предварительная.</strong>
-        После подбора оставшихся позиций итог может измениться.
+        {{ estimateText }}
       </p>
     </div>
 
-    <div class="payment-panel">
+    <div v-if="showPayment" class="payment-panel">
       <div class="payment-panel__head">
         <span class="payment-panel__label">
           <UIcon name="i-lucide-wallet-cards" aria-hidden="true" />
@@ -66,7 +81,7 @@ const invoiceRevision = computed(() => {
         color="primary"
         size="lg"
         icon="i-lucide-credit-card"
-        label="Оплатить счёт (демо)"
+        label="Оплатить"
         @click="emit('openPay')"
       />
       <UButton
@@ -80,23 +95,21 @@ const invoiceRevision = computed(() => {
       />
     </div>
 
-    <a class="download-link" :href="order.invoice.downloadUrl" download>
-      <span class="download-link__icon" aria-hidden="true"><UIcon name="i-lucide-file-down" /></span>
-      <span class="download-link__copy">
-        <span class="download-link__title">Скачать счёт PDF</span>
-        <span class="download-link__meta">
-          <span class="mono">{{ order.invoice.number }}</span>
-          <span aria-hidden="true">·</span>
-          <span>{{ invoiceRevision }}</span>
+    <template v-if="order.invoice">
+      <a class="download-link" :href="order.invoice.downloadUrl" download>
+        <span class="download-link__icon" aria-hidden="true"><UIcon name="i-lucide-file-down" /></span>
+        <span class="download-link__copy">
+          <span class="download-link__title">Скачать счёт PDF</span>
+          <span class="download-link__meta">
+            <span class="mono">{{ order.invoice.number }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ invoiceRevision }}</span>
+          </span>
         </span>
-      </span>
-      <UIcon class="download-link__arrow" name="i-lucide-arrow-down-to-line" aria-hidden="true" />
-    </a>
-
-    <p class="invoice-note">
-      <UIcon name="i-lucide-graduation-cap" aria-hidden="true" />
-      Учебный документ. Не для реальных платежей.
-    </p>
+        <UIcon class="download-link__arrow" name="i-lucide-arrow-down-to-line" aria-hidden="true" />
+      </a>
+    </template>
+    <p v-else class="invoice-pending">Счёт появится после того, как предложение будет готово.</p>
   </section>
 </template>
 
@@ -116,11 +129,11 @@ const invoiceRevision = computed(() => {
 }
 
 .summary-title {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--text-strong);
-  font-size: 1.05rem;
-  font-weight: 620;
-  letter-spacing: -0.012em;
+  font-size: 1.16rem;
+  font-weight: 650;
+  letter-spacing: -0.018em;
   line-height: 1.35;
 }
 
@@ -133,10 +146,46 @@ const invoiceRevision = computed(() => {
   line-height: 1.06;
 }
 
-.summary-count {
-  margin: 9px 0 0;
-  color: var(--text-muted);
-  font-size: 0.79rem;
+.excluded-link {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 11px;
+  padding: 7px 10px;
+  border: 1px solid var(--warning-line);
+  border-radius: 10px;
+  color: #7d490c;
+  background: var(--warning-soft);
+  font-size: 0.76rem;
+  font-weight: 640;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.excluded-link:hover {
+  border-color: #dba33f;
+  background: #fff0d4;
+}
+
+.excluded-link :deep(svg) {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.excluded-link :deep(svg:last-child) {
+  margin-left: auto;
+}
+
+.invoice-pending {
+  margin: 16px 0 0;
+  padding: 12px 13px;
+  border: 1px dashed var(--line);
+  border-radius: 13px;
+  color: var(--text-faint);
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
@@ -273,23 +322,6 @@ const invoiceRevision = computed(() => {
   height: 15px;
   flex: 0 0 auto;
   color: var(--brand-strong);
-}
-
-.invoice-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 11px 0 0;
-  color: var(--text-faint);
-  font-size: 0.68rem;
-  line-height: 1.45;
-}
-
-.invoice-note :deep(svg) {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 auto;
-  margin-top: 2px;
 }
 
 @media (max-width: 980px) {

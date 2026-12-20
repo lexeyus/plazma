@@ -14,6 +14,8 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
       shippingEta: "2-3 рабочих дня после оплаты",
       status: "matched",
       imageUrl: "/images/products/pipe-110-3000.webp",
+      clarificationQuestion: null,
+      clarificationOptions: [],
     },
     {
       position: 2,
@@ -27,6 +29,8 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
       shippingEta: "2-3 рабочих дня после оплаты",
       status: "matched",
       imageUrl: "/images/products/coupling-110.webp",
+      clarificationQuestion: null,
+      clarificationOptions: [],
     },
     {
       position: 3,
@@ -40,6 +44,8 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
       shippingEta: null,
       status: "pending",
       imageUrl: "/images/products/tee-160-110-45.webp",
+      clarificationQuestion: null,
+      clarificationOptions: [],
     },
   ];
 
@@ -54,6 +60,7 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
     pendingCount: 1,
     notOfferedCount: 0,
     removedCount: 0,
+    clarificationCount: 0,
     totalKopecks: 2_001_400,
     totalIsFinal: false,
     canEdit: false,
@@ -105,6 +112,7 @@ export function makeSummary(
     pendingCount: 1,
     notOfferedCount: 0,
     removedCount: 0,
+    clarificationCount: 0,
     totalKopecks: 13_178_600,
     totalIsFinal: false,
     previewItems: [1, 2, 3, 4, 5].map((position) => ({

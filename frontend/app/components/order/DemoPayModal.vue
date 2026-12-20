@@ -12,6 +12,16 @@ const open = defineModel<boolean>("open", { default: false });
 const saving = ref(false);
 const errorMessage = ref("");
 const toast = useToast();
+const excludedItems = computed(() => props.order.items.filter((item) => item.status !== "matched"));
+const excludedLabel = computed(() => {
+  const labels: Record<string, string> = {
+    pending: "ожидает подбора",
+    not_offered: "не вошла в предложение",
+    removed: "исключена вами",
+    clarification: "требует уточнения",
+  };
+  return (status: string) => labels[status] ?? "не входит в счёт";
+});
 
 watch(open, (isOpen) => {
   if (isOpen) errorMessage.value = "";
@@ -48,6 +58,40 @@ async function confirm(): Promise<void> {
   >
     <template #body>
       <div class="pay-modal">
+        <section v-if="excludedItems.length" class="pay-excluded" aria-labelledby="pay-excluded-title">
+          <div class="pay-excluded__head">
+            <span class="pay-excluded__icon" aria-hidden="true"><UIcon name="i-lucide-triangle-alert" /></span>
+            <div>
+              <p class="pay-excluded__eyebrow">Проверьте состав</p>
+              <h3 id="pay-excluded-title">Некоторые товары не вошли в счёт</h3>
+            </div>
+          </div>
+          <p class="pay-excluded__text">
+            В оплату войдут только подобранные позиции. Перечисленные ниже товары в счёт не включены.
+          </p>
+          <ul class="pay-excluded__list">
+            <li v-for="item in excludedItems" :key="item.position">
+              <span class="pay-excluded__thumb">
+                <NuxtImg
+                  :src="item.imageUrl"
+                  :alt="item.clientName"
+                  width="56"
+                  height="56"
+                  format="webp"
+                  fit="contain"
+                  loading="lazy"
+                />
+              </span>
+              <span class="pay-excluded__copy">
+                <span class="pay-excluded__name">{{ item.clientName }}</span>
+                <span class="pay-excluded__meta">
+                  {{ item.quantity }} {{ item.unit }} · {{ excludedLabel(item.status) }}
+                </span>
+              </span>
+            </li>
+          </ul>
+        </section>
+
         <div class="pay-modal__amount-row">
           <span>Сумма к оплате</span>
           <strong class="money">{{ formatKopecks(order.totalKopecks) }}</strong>
@@ -95,6 +139,117 @@ async function confirm(): Promise<void> {
 .pay-modal {
   display: grid;
   gap: 16px;
+}
+
+.pay-excluded {
+  padding: 14px 14px 13px;
+  border: 2px solid #d85a52;
+  border-radius: 15px;
+  background: #fff7f6;
+}
+
+.pay-excluded__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.pay-excluded__icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--danger);
+  background: #ffe3df;
+}
+
+.pay-excluded__icon :deep(svg) {
+  width: 17px;
+  height: 17px;
+}
+
+.pay-excluded__eyebrow {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.pay-excluded h3 {
+  margin: 2px 0 0;
+  color: #772c26;
+  font-size: 0.93rem;
+  font-weight: 670;
+  line-height: 1.35;
+}
+
+.pay-excluded__text {
+  margin: 8px 0 9px;
+  color: #73443f;
+  font-size: 0.77rem;
+  line-height: 1.45;
+}
+
+.pay-excluded__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay-excluded__list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 6px 7px;
+  border: 1px solid #f0cac4;
+  border-radius: 11px;
+  background: #fffdfd;
+}
+
+.pay-excluded__thumb {
+  display: grid;
+  width: 47px;
+  height: 47px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #fff3ef;
+}
+
+.pay-excluded__thumb :deep(img) {
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.pay-excluded__copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pay-excluded__name {
+  color: var(--text-base);
+  font-size: 0.78rem;
+  font-weight: 590;
+  line-height: 1.4;
+}
+
+.pay-excluded__meta {
+  color: var(--danger);
+  font-size: 0.68rem;
+  line-height: 1.35;
 }
 
 .pay-modal__amount-row {

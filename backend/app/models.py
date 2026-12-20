@@ -72,11 +72,31 @@ class OrderItem(Base):
     unit: Mapped[str] = mapped_column(String(32), default="шт.")
     unit_price_kopecks: Mapped[int | None] = mapped_column(Integer, nullable=True)
     shipping_eta: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # matched | pending | not_offered | removed
+    # matched | pending | not_offered | removed | clarification
     status: Mapped[str] = mapped_column(String(32))
     image_key: Mapped[str] = mapped_column(String(128))
+    clarification_question: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     order: Mapped[Order] = relationship(back_populates="items")
+    clarification_options: Mapped[list[OrderItemOption]] = relationship(
+        back_populates="item",
+        cascade="all, delete-orphan",
+        order_by="OrderItemOption.sort_order",
+    )
+
+
+class OrderItemOption(Base):
+    __tablename__ = "order_item_options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_item_id: Mapped[int] = mapped_column(ForeignKey("order_items.id", ondelete="CASCADE"), index=True)
+    sort_order: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(512))
+    supplier_sku: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    unit_price_kopecks: Mapped[int] = mapped_column(Integer)
+    shipping_eta: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    item: Mapped[OrderItem] = relationship(back_populates="clarification_options")
 
 
 class Invoice(Base):

@@ -57,3 +57,19 @@ def order_in_state(client, state_key: str) -> dict[str, Any]:
     ]
     assert matches, f"Нет заявки в состоянии {state_key}"
     return read_order(client, matches[0]["number"])
+
+
+def clarification_choices(
+    order: dict[str, Any],
+    option_indexes: dict[int, int | None] | None = None,
+) -> dict[str, Any]:
+    """Build a confirm payload; None means the delete option for that position."""
+    option_indexes = option_indexes or {}
+    choices: list[dict[str, Any]] = []
+    for item in order["items"]:
+        if item["status"] != "clarification":
+            continue
+        index = option_indexes.get(item["position"], 0)
+        option_id = None if index is None else item["clarificationOptions"][index]["id"]
+        choices.append({"position": item["position"], "optionId": option_id})
+    return {"expectedRevision": order["offerRevision"], "choices": choices}

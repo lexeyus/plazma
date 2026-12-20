@@ -44,7 +44,7 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   opacity: 0.4;
-  animation: speed-glide 1.5s ease-in-out infinite;
+  animation: speed-glide 1.5s linear infinite;
 }
 
 .speed--bottom { animation-delay: 0.45s; }
@@ -54,12 +54,14 @@
 }
 
 @keyframes road-run {
-  to { stroke-dashoffset: -12.8; }
+  /* The cab points right, so the road flows left under it. */
+  to { stroke-dashoffset: 12.8; }
 }
 
 @keyframes speed-glide {
-  0%, 100% { transform: translateX(-1.5px); opacity: 0.22; }
-  50% { transform: translateX(2px); opacity: 0.55; }
+  0% { transform: translateX(3px); opacity: 0; }
+  30% { opacity: 0.55; }
+  100% { transform: translateX(-6px); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

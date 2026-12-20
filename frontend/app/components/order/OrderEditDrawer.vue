@@ -73,7 +73,7 @@ async function saveDraft(): Promise<void> {
     emit("saved", next);
     toast.add({
       title: "Изменения сохранены",
-      description: `Заявка перешла в «Подбираем товары» · редакция ${next.invoice.revision} · предварительный итог ${formatKopecks(next.totalKopecks)}`,
+      description: `Заявка перешла в «Подбираем товары» · предварительный итог ${formatKopecks(next.totalKopecks)}`,
       color: "success",
     });
     open.value = false;
@@ -103,7 +103,7 @@ function reloadPage(): void {
         <div class="edit-drawer__note">
           <UIcon name="i-lucide-pencil-line" aria-hidden="true" />
           <p>
-            После сохранения заявка перейдёт в статус «Подбираем товары»: мы заново проверим новый состав и сформируем предложение. Сумма станет предварительной, а счёт получит новую редакцию.
+            После сохранения заявка перейдёт в статус «Подбираем товары»: мы заново проверим новый состав и сформируем предложение. Сумма станет предварительной; счёт по новому предложению появится после его готовности.
           </p>
         </div>
 
@@ -207,7 +207,7 @@ function reloadPage(): void {
           <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
           <span>Станет <strong class="money">{{ formatKopecks(previewTotal ?? undefined) }}</strong></span>
         </div>
-        <p class="edit-footer__note">После сохранения заявка вернётся в подбор, а счёт будет перевыпущен.</p>
+        <p class="edit-footer__note">После сохранения заявка вернётся в подбор. Счёт появится после готовности нового предложения.</p>
         <div class="edit-footer__actions">
           <UButton
             color="neutral"

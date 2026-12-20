@@ -19,16 +19,14 @@ def test_initial_source_order_payload(client) -> None:
     assert order["pendingCount"] == 1
     assert order["notOfferedCount"] == 0
     assert order["removedCount"] == 0
+    assert order["clarificationCount"] == 0
     assert order["totalKopecks"] == 13_178_600
     assert order["totalIsFinal"] is False
     assert order["canEdit"] is False
     assert order["canDemoPay"] is False
     assert order["payer"]["name"] == "ООО Учебный покупатель"
     assert order["payer"]["isFictional"] is True
-    assert order["invoice"]["revision"] == 0
-    assert order["invoice"]["number"] == "DEMO-853933"
-    assert order["invoice"]["createdAt"]
-    assert order["invoice"]["downloadUrl"] == "/api/orders/853933/invoice"
+    assert order["invoice"] is None
     assert len(order["items"]) == 10
     by_position = {item["position"]: item for item in order["items"]}
     assert by_position[1]["clientName"].startswith("Труба НПВХ")
@@ -83,17 +81,17 @@ def test_orders_list_has_eighteen_dated_variants(client) -> None:
         assert summary["previewItems"][0]["imageUrl"].startswith("/images/products/")
         assert summary["previewItems"][0]["clientName"]
         assert "items" not in summary
-        invoice = summary["invoice"]
-        assert invoice["downloadUrl"] == f"/api/orders/{summary['number']}/invoice"
-        assert invoice["createdAt"]
-        if summary["number"] == "853933":
-            assert invoice["number"] == "DEMO-853933"
-            assert invoice["filename"] == "invoice-demo.pdf"
+        if summary["workflowStatus"] in {"sourcing", "clarification"}:
+            assert summary["invoice"] is None
         else:
+            invoice = summary["invoice"]
+            assert invoice["downloadUrl"] == f"/api/orders/{summary['number']}/invoice"
+            assert invoice["createdAt"]
             assert invoice["number"] == f"DEMO-{summary['number']}"
 
-    invoice_numbers = [item["invoice"]["number"] for item in summaries]
-    assert len(set(invoice_numbers)) == len(summaries)
+    invoice_numbers = [item["invoice"]["number"] for item in summaries if item["invoice"]]
+    assert len(invoice_numbers) == 15
+    assert len(set(invoice_numbers)) == len(invoice_numbers)
 
 
 def test_summary_matches_detail(client) -> None:

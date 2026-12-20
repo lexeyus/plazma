@@ -4,12 +4,13 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, get_session_id, get_settings_dep
 from app.config import Settings
-from app.errors import InvoiceError
-from app.schemas import DemoPayIn, EditOrderIn, OrderOut, OrderSummaryOut
+from app.errors import InvoiceError, InvoiceUnavailableError
+from app.schemas import ConfirmClarificationIn, DemoPayIn, EditOrderIn, OrderOut, OrderSummaryOut
 from app.services.invoices import resolve_invoice_path
 from app.services.orders import (
     apply_order_edit,
-    current_invoice,
+    available_invoice,
+    confirm_clarification,
     demo_pay_order,
     get_session_order,
     get_session_orders,
@@ -64,6 +65,18 @@ def demo_pay(
     return order_to_dto(demo_pay_order(db, order, payload.expected_revision))
 
 
+@router.post("/{number}/clarification/confirm", response_model=OrderOut)
+def confirm_order_clarification(
+    number: str,
+    payload: ConfirmClarificationIn,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    session_id: str = Depends(get_session_id),
+) -> OrderOut:
+    order = get_session_order(db, session_id, number, settings)
+    return order_to_dto(confirm_clarification(db, order, payload, settings))
+
+
 @router.get("/{number}/invoice")
 def download_invoice(
     number: str,
@@ -72,7 +85,9 @@ def download_invoice(
     session_id: str = Depends(get_session_id),
 ) -> FileResponse:
     order = get_session_order(db, session_id, number, settings)
-    invoice = current_invoice(order)
+    invoice = available_invoice(order)
+    if invoice is None:
+        raise InvoiceUnavailableError("Счёт появится после того, как предложение будет готово.")
     path = resolve_invoice_path(invoice, settings)
     if not path.is_file():
         raise InvoiceError("Файл счёта не найден. Обновите страницу и попробуйте снова.")

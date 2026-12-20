@@ -1,4 +1,4 @@
-import type { EditPayload, Order } from "~/types/order";
+import type { ConfirmClarificationPayload, EditPayload, Order } from "~/types/order";
 import type { MaybeRefOrGetter } from "vue";
 import { computed, toValue } from "vue";
 
@@ -48,5 +48,21 @@ export async function useOrder(numberSource: MaybeRefOrGetter<string>) {
     return next;
   }
 
-  return { order, error, pending, refresh, saveOrderChanges, demoPay };
+  async function confirmClarification(payload: ConfirmClarificationPayload): Promise<Order> {
+    if (!order.value) throw new Error("Заявка не загружена");
+    const next = await $fetch<Order>(
+      `/api/orders/${encodeURIComponent(order.value.number)}/clarification/confirm`,
+      {
+        method: "POST",
+        body: payload,
+        baseURL: api.baseURL,
+        headers: api.headers,
+      },
+    );
+    order.value = next;
+    clearNuxtData("orders");
+    return next;
+  }
+
+  return { order, error, pending, refresh, saveOrderChanges, demoPay, confirmClarification };
 }

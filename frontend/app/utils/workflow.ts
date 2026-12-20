@@ -171,12 +171,16 @@ export function getHeroContent(order: Order): HeroContent {
     };
   }
   if (status === "clarification") {
+    const clarificationItems = order.items.filter((item) => item.status === "clarification");
+    const clarificationNames = clarificationItems.map((item) => `«${item.clientName}»`).join(", ");
     return {
       tag: "Требуется ваше действие",
       title: "Нужно ваше уточнение",
       description:
         "Есть вопрос по одной из позиций. Проверьте сообщение менеджера — без ответа подбор приостановлен.",
-      next: "После вашего ответа вернёмся к подбору и сформируем предложение.",
+      next: clarificationItems.length
+        ? `Уточните ${clarificationItems.length} ${pluralizeRu(clarificationItems.length, ["позицию", "позиции", "позиций"])}: ${clarificationNames}. Для каждой выберите подходящий вариант или «Удалить», затем нажмите «Подтвердить».`
+        : "Выберите подходящие варианты и подтвердите их, чтобы сформировать предложение.",
       tone: "warning",
       actionRequired: true,
     };
@@ -275,6 +279,14 @@ export function getPaymentDescription(order: Order): string {
 }
 
 export function getCountSummary(order: Order): string {
+  if (order.clarificationCount > 0) {
+    const parts = [
+      `${order.clarificationCount} ${pluralizeRu(order.clarificationCount, ["позиция требует", "позиции требуют", "позиций требуют"])} уточнения`,
+    ];
+    if (order.notOfferedCount > 0) parts.push(`${order.notOfferedCount} не вошла в предложение`);
+    if (order.pendingCount > 0) parts.push(`${order.pendingCount} ${pluralizeRu(order.pendingCount, ["ожидает", "ожидают", "ожидают"])} подбора`);
+    return parts.join(" · ");
+  }
   if (order.removedCount > 0) {
     const parts = [`${order.matchedCount} ${pluralizeRu(order.matchedCount, ["позиция", "позиции", "позиций"])} в заказе`];
     parts.push(`${order.removedCount} ${pluralizeRu(order.removedCount, ["исключена", "исключены", "исключено"])} вами`);
@@ -291,6 +303,26 @@ export function getCountSummary(order: Order): string {
     return `${order.matchedCount} из ${order.totalCount} ${pluralizeRu(order.totalCount, ["позиции", "позиций", "позиций"])} подобраны · ${order.pendingCount} ${pluralizeRu(order.pendingCount, ["ожидает", "ожидают", "ожидают"])} подбора`;
   }
   return `${order.matchedCount} ${pluralizeRu(order.matchedCount, ["позиция", "позиции", "позиций"])} в заказе`;
+}
+
+export function getExcludedSummary(order: Order): string {
+  const parts: string[] = [];
+  if (order.removedCount > 0) {
+    parts.push(
+      `${order.removedCount} ${pluralizeRu(order.removedCount, ["исключена", "исключены", "исключено"])} вами`,
+    );
+  }
+  if (order.notOfferedCount > 0) {
+    parts.push(
+      `${order.notOfferedCount} ${pluralizeRu(order.notOfferedCount, ["не вошла", "не вошли", "не вошли"])} в предложение`,
+    );
+  }
+  if (order.pendingCount > 0) {
+    parts.push(
+      `${order.pendingCount} ${pluralizeRu(order.pendingCount, ["ожидает", "ожидают", "ожидают"])} подбора`,
+    );
+  }
+  return parts.join(" · ");
 }
 
 export function draftFromOrder(order: Order): DraftRow[] {

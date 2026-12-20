@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.api.routes import health, orders, profile
+from app.api.routes import demo, health, orders, profile
 from app.config import Settings
 from app.db import init_db, make_engine, make_session_factory
 from app.errors import AppError
@@ -49,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(orders.router)
     app.include_router(profile.router)
+    app.include_router(demo.router)
     return app
 
 

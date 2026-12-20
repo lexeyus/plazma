@@ -25,6 +25,13 @@ await page.goto(baseURL + "/orders/853932");
 await ready(page, '.order-page[data-hydrated="true"]');
 await page.screenshot({ path: outputDir + "desktop-order.png" });
 
+await page.getByRole("button", { name: "Оплатить", exact: true }).click();
+await page.getByRole("dialog").waitFor();
+await page.waitForTimeout(350);
+await page.screenshot({ path: outputDir + "desktop-payment-warning.png" });
+await page.getByRole("button", { name: "Отмена", exact: true }).click();
+await page.getByRole("dialog").waitFor({ state: "hidden" });
+
 await page.getByRole("button", { name: "Редактировать" }).first().click();
 await page.getByRole("dialog").waitFor();
 await page.waitForTimeout(350);
@@ -33,9 +40,17 @@ await page.screenshot({ path: outputDir + "desktop-edit.png" });
 await page.locator(".qty-input").first().fill("10");
 await page.getByRole("button", { name: "Сохранить изменения" }).click();
 await page.getByRole("dialog").waitFor({ state: "hidden" });
-await page.waitForFunction(() => document.querySelector("#status-title")?.textContent?.includes("Подбираем товары"));
+await page.waitForFunction(() =>
+  Array.from(document.querySelectorAll('.timeline__step[aria-current="step"] .timeline__label')).some((node) =>
+    node.textContent?.includes("Подбираем товары"),
+  ),
+);
 await page.waitForTimeout(5800);
 await page.screenshot({ path: outputDir + "desktop-after-edit.png" });
+
+await page.goto(baseURL + "/orders/853929");
+await ready(page, '.order-page[data-hydrated="true"]');
+await page.screenshot({ path: outputDir + "desktop-clarification.png" });
 
 await page.goto(baseURL + "/invoices");
 await ready(page, '.invoices-page[data-hydrated="true"]');

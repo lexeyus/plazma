@@ -12,6 +12,7 @@ class DemoState:
     workflow_status: str
     payment_status: str
     item_10_status: str
+    clarification_positions: tuple[int, ...] = ()
 
 
 DEMO_STATES: tuple[DemoState, ...] = (
@@ -26,10 +27,11 @@ DEMO_STATES: tuple[DemoState, ...] = (
     DemoState(
         key="clarification",
         title="Нужно уточнение",
-        description="Менеджеру нужен ответ покупателя по одной из позиций.",
+        description="По двум позициям предложены варианты с разными ценами — нужен выбор покупателя.",
         workflow_status="clarification",
         payment_status="unpaid",
-        item_10_status="pending",
+        item_10_status="not_offered",
+        clarification_positions=(3, 4),
     ),
     DemoState(
         key="offer_ready",
@@ -120,6 +122,49 @@ HISTORICAL_ORDER_STATES: tuple[tuple[int, str, int, int], ...] = (
 )
 
 SOURCE_NUMBER = 853933
+
+
+@dataclass(frozen=True)
+class ClarificationOptionPreset:
+    title: str
+    supplier_sku: str
+    unit_price_kopecks: int
+    shipping_eta: str
+
+
+@dataclass(frozen=True)
+class ClarificationPreset:
+    question: str
+    options: tuple[ClarificationOptionPreset, ...]
+
+
+CLARIFICATION_PRESETS: dict[int, ClarificationPreset] = {
+    3: ClarificationPreset(
+        question="Уточните тип соединения: раструбное, клеевое или усиленное?",
+        options=(
+            ClarificationOptionPreset(
+                "Отвод ПВХ DN110, 45°, раструбный", "DEMO-003-R", 41_000, "2-3 рабочих дня после оплаты"
+            ),
+            ClarificationOptionPreset(
+                "Отвод ПВХ DN110, 45°, клеевой", "DEMO-003-K", 39_800, "2-3 рабочих дня после оплаты"
+            ),
+            ClarificationOptionPreset(
+                "Отвод ПП DN110, 45°, усиленный", "DEMO-003-PP", 44_900, "5-7 рабочих дней после оплаты"
+            ),
+        ),
+    ),
+    4: ClarificationPreset(
+        question="Уточните исполнение: стандартное раструбное или усиленное?",
+        options=(
+            ClarificationOptionPreset(
+                "Отвод ПВХ DN110, 87°, раструбный", "DEMO-004-R", 45_500, "2-3 рабочих дня после оплаты"
+            ),
+            ClarificationOptionPreset(
+                "Отвод ПП DN110, 87°, усиленный", "DEMO-004-PP", 48_900, "5-7 рабочих дней после оплаты"
+            ),
+        ),
+    ),
+}
 
 
 def build_demo_order_specs(now: datetime) -> tuple[DemoOrderSpec, ...]:

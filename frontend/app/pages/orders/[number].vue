@@ -1,13 +1,62 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import type { ClarificationChoiceValue, ClarificationDraft } from "~/types/order";
+import { getPreviewTotalKopecks, toClarificationPayload } from "~/utils/clarification";
+import { apiErrorMessage } from "~/utils/workflow";
 
 const route = useRoute();
 const orderNumber = computed(() => String(route.params.number ?? ""));
-const { order, error, pending, refresh, saveOrderChanges, demoPay } = await useOrder(orderNumber);
+const { order, error, pending, refresh, saveOrderChanges, demoPay, confirmClarification } =
+  await useOrder(orderNumber);
 
 const editorOpen = ref(false);
 const payOpen = ref(false);
 const hydrated = ref(false);
+const clarificationDraft = reactive<ClarificationDraft>({});
+const confirmingClarification = ref(false);
+const clarificationError = ref("");
+const toast = useToast();
+
+const previewTotalKopecks = computed(() =>
+  order.value ? getPreviewTotalKopecks(order.value, clarificationDraft) : 0,
+);
+
+function clearClarificationDraft(): void {
+  for (const key of Object.keys(clarificationDraft)) Reflect.deleteProperty(clarificationDraft, key);
+  clarificationError.value = "";
+}
+
+function selectClarification(position: number, choice: ClarificationChoiceValue): void {
+  clarificationDraft[position] = choice;
+  clarificationError.value = "";
+}
+
+async function handleConfirmClarification(): Promise<void> {
+  if (!order.value || confirmingClarification.value) return;
+  confirmingClarification.value = true;
+  clarificationError.value = "";
+  try {
+    await confirmClarification(toClarificationPayload(order.value, clarificationDraft));
+    clearClarificationDraft();
+    toast.add({
+      title: "Варианты подтверждены",
+      description: "Предложение готово — счёт сформирован.",
+      color: "success",
+    });
+  } catch (error) {
+    clarificationError.value = apiErrorMessage(
+      error,
+      "Не удалось подтвердить выбор. Попробуйте ещё раз.",
+    );
+  } finally {
+    confirmingClarification.value = false;
+  }
+}
+
+watch(
+  () => [order.value?.number, order.value?.workflowStatus, order.value?.offerRevision],
+  () => clearClarificationDraft(),
+);
 onMounted(() => {
   hydrated.value = true;
 });
@@ -65,31 +114,56 @@ useHead({
 
     <template v-else-if="order">
       <header class="page-heading rise-in">
-        <p class="eyebrow">Кабинет покупателя</p>
         <div class="page-heading__row">
           <h1>Заявка <span class="page-heading__number">№ {{ order.number }}</span></h1>
-          <UBadge
-            color="neutral"
-            variant="soft"
-            icon="i-lucide-shield-check"
-            label="Учебные данные"
-          />
+          <dl class="requisites" aria-label="Реквизиты плательщика">
+            <div class="requisites__name">
+              <dt class="visually-hidden">Плательщик</dt>
+              <dd>{{ order.payer.name }}</dd>
+            </div>
+            <div>
+              <dt>ИНН</dt>
+              <dd class="mono">{{ order.payer.inn }}</dd>
+            </div>
+            <div>
+              <dt>КПП</dt>
+              <dd class="mono">{{ order.payer.kpp }}</dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd><a :href="`mailto:${order.payer.email}`">{{ order.payer.email }}</a></dd>
+            </div>
+            <div class="requisites__address">
+              <dt>Адрес</dt>
+              <dd>{{ order.payer.address }}</dd>
+            </div>
+          </dl>
         </div>
-        <p class="page-heading__lead">
-          Здесь видно, что уже сделано, что происходит сейчас и что будет дальше.
-        </p>
       </header>
 
-      <OrderHero :order="order" @open-edit="editorOpen = true" @open-pay="payOpen = true" />
-      <StatusTimeline :order="order" />
+      <OrderProgress
+        :order="order"
+        :draft="clarificationDraft"
+        :confirming="confirmingClarification"
+        :confirm-error="clarificationError"
+        @confirm="handleConfirmClarification"
+      />
 
       <div class="order-layout">
         <div class="order-layout__main">
-          <OrderItems :order="order" />
+          <OrderItems
+            :order="order"
+            :draft="clarificationDraft"
+            @select="selectClarification"
+          />
         </div>
-        <aside class="order-layout__aside" aria-label="Итог, оплата и реквизиты">
-          <OrderSummary :order="order" @open-edit="editorOpen = true" @open-pay="payOpen = true" />
-          <PayerCard :payer="order.payer" />
+        <aside class="order-layout__aside" aria-label="Сумма заказа и оплата">
+          <OrderSummary
+            :order="order"
+            :preview-total-kopecks="previewTotalKopecks"
+            @open-edit="editorOpen = true"
+            @open-pay="payOpen = true"
+          />
         </aside>
       </div>
     </template>
@@ -142,8 +216,9 @@ useHead({
 .page-heading__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 18px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
   margin-top: 5px;
 }
 
@@ -161,11 +236,76 @@ useHead({
   font-weight: 540;
 }
 
-.page-heading__lead {
-  margin: 10px 0 0;
+.requisites {
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 5px 16px;
+  justify-content: end;
+  max-width: 660px;
+  margin: 8px 0 0;
+}
+
+.requisites > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+.requisites__name,
+.requisites__address {
+  grid-column: 1 / -1;
+}
+
+.requisites dt {
+  color: var(--text-faint);
+  font-size: 0.6rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.requisites dd {
+  margin: 0;
+  overflow-wrap: anywhere;
   color: var(--text-muted);
-  font-size: 0.97rem;
-  line-height: 1.55;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.requisites__name dd {
+  color: var(--text-strong);
+  font-size: 0.83rem;
+  font-weight: 640;
+}
+
+.requisites dd.mono {
+  font-size: 0.68rem;
+}
+
+.requisites a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.requisites a:hover {
+  color: var(--brand-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .order-layout {
@@ -260,6 +400,21 @@ useHead({
   }
 }
 
+@media (max-width: 1100px) {
+  .page-heading__row {
+    flex-direction: column;
+  }
+
+  .requisites {
+    justify-content: start;
+    margin-top: 0;
+  }
+
+  .requisites > div {
+    justify-content: flex-start;
+  }
+}
+
 @media (max-width: 640px) {
   .back-link {
     margin-top: 17px;
@@ -274,9 +429,13 @@ useHead({
     gap: 10px 14px;
   }
 
-  .page-heading__lead {
-    margin-top: 8px;
-    font-size: 0.9rem;
+  .requisites {
+    grid-template-columns: repeat(2, max-content);
+  }
+
+  .requisites__name,
+  .requisites__address {
+    grid-column: 1 / -1;
   }
 
   .load-error {

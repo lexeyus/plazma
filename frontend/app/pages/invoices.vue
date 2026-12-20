@@ -14,13 +14,13 @@ onMounted(() => {
 
 interface InvoiceRow {
   order: OrderSummary;
-  invoice: OrderSummary["invoice"];
+  invoice: NonNullable<OrderSummary["invoice"]>;
 }
 
 const invoices = computed<InvoiceRow[]>(() =>
   orders.value
-    .map((order) => ({ order, invoice: order.invoice }))
-    .toSorted((left, right) => new Date(right.invoice.createdAt).getTime() - new Date(left.invoice.createdAt).getTime()),
+    .flatMap((order) => (order.invoice ? [{ order, invoice: order.invoice }] : []))
+    .sort((left, right) => new Date(right.invoice.createdAt).getTime() - new Date(left.invoice.createdAt).getTime()),
 );
 
 useHead({

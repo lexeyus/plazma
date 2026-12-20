@@ -12,7 +12,15 @@ export type PaymentStatus = "unpaid" | "processing" | "paid" | "failed" | "refun
 
 export type OrderDisplayState = WorkflowStatus | "payment_processing" | "payment_failed";
 
-export type ItemStatus = "matched" | "pending" | "not_offered" | "removed";
+export type ItemStatus = "matched" | "pending" | "not_offered" | "removed" | "clarification";
+
+export interface ClarificationOption {
+  id: number;
+  title: string;
+  supplierSku: string | null;
+  unitPriceKopecks: number;
+  shippingEta: string | null;
+}
 
 export interface Payer {
   name: string;
@@ -46,6 +54,8 @@ export interface OrderItem {
   shippingEta: string | null;
   status: ItemStatus;
   imageUrl: string;
+  clarificationQuestion: string | null;
+  clarificationOptions: ClarificationOption[];
 }
 
 export interface Order {
@@ -59,12 +69,13 @@ export interface Order {
   pendingCount: number;
   notOfferedCount: number;
   removedCount: number;
+  clarificationCount: number;
   totalKopecks: number;
   totalIsFinal: boolean;
   canEdit: boolean;
   canDemoPay: boolean;
   payer: Payer;
-  invoice: InvoiceInfo;
+  invoice: InvoiceInfo | null;
   items: OrderItem[];
 }
 
@@ -84,10 +95,11 @@ export interface OrderSummary {
   pendingCount: number;
   notOfferedCount: number;
   removedCount: number;
+  clarificationCount: number;
   totalKopecks: number;
   totalIsFinal: boolean;
   previewItems: OrderPreviewItem[];
-  invoice: InvoiceInfo;
+  invoice: InvoiceInfo | null;
 }
 
 export interface Profile {
@@ -105,6 +117,14 @@ export interface EditItemPayload {
 export interface EditPayload {
   expectedRevision: number;
   items: EditItemPayload[];
+}
+
+export type ClarificationChoiceValue = number | "remove";
+export type ClarificationDraft = Record<number, ClarificationChoiceValue>;
+
+export interface ConfirmClarificationPayload {
+  expectedRevision: number;
+  choices: Array<{ position: number; optionId: number | null }>;
 }
 
 export type UiColor = "primary" | "secondary" | "success" | "info" | "warning" | "error" | "neutral";

@@ -13,101 +13,93 @@ Caddy (prod)  ── /api/* ──►  FastAPI (api:8000)  ──►  SQLite /da
 В dev: браузер → Nuxt dev server (:3000) → proxy /api → FastAPI (:8000).
 ```
 
-- **Frontend** — Nuxt 4 (SSR) + Vue 3 + Nuxt UI 4 + Tailwind CSS 4. Общий layout: хэдер с кнопкой пользователя, левый сайдбар «Заказы / Счета», контент и учебный футер. Сайдбар на узких экранах превращается в нижнюю панель.
-- **Backend** — FastAPI + SQLAlchemy 2 + SQLite. Доменные правила (статусы, правка, набор состояний) — в `app/domain` и `app/services`.
-- **Данные** — SQLite в named volume `/data`; PDF-файлы редакций — в `/data/invoices/<order-id>/`. Исходный PDF лежит в образе `backend/app/seed/invoice-demo.pdf`.
+- **Frontend** — Nuxt 4 (SSR) + Vue 3 + Nuxt UI 4 + Tailwind CSS 4. Layout: хэдер с кнопкой пользователя, левый сайдбар «Заказы / Счета», контент и учебный футер. На узком экране сайдбар становится нижней панелью.
+- **Backend** — FastAPI + SQLAlchemy 2 + SQLite. Правила статусов, уточнений, правок и оплаты — в `app/domain` и `app/services`.
+- **Данные** — SQLite в named volume `/data`; PDF — в `/data/invoices/<order-id>/`. Исходный `invoice-demo.pdf` остаётся в seed-каталоге. Счёт формируется только после `offer_ready`.
 - **Прод** — три контейнера: `api`, `web` (собранный `.output/server/index.mjs`), `caddy` с автоматическим HTTPS.
 
-## Страницы и навигация
+## Страницы
 
 | Маршрут | Содержимое |
 | --- | --- |
 | `/` | Главная: список заказов, фильтры, карточки |
-| `/orders/[number]` | Детальная заявка: hero, таймлайн, позиции, итог, реквизиты, редактор, демо-оплата |
-| `/invoices` | Актуальные счета по заявкам сессии |
+| `/orders/[number]` | Детальная заявка: шапка с реквизитами, «Ход обработки», карточка цены, товары, редактор, оплата |
+| `/invoices` | Счета по заявкам, у которых счёт доступен |
 
-Навигационные ссылки находятся только в сайдбаре. Хэдер — бренд-ссылка и кнопка текущего пользователя (попап с учебным профилем из `/api/profile`); прежние якорные ссылки и кнопка «Демо-состояния» удалены. На мобильном (до 900 px) навигация фиксируется снизу.
+Навигация — только в сайдбаре. Хэдер — бренд-ссылка и кнопка текущего пользователя; в её поповере профиль и «Сбросить демо-данные». Прежние якоря в хэдере и кнопка «Демо-состояния» удалены.
 
-На главной по умолчанию `period=12m`, `hideCancelled=false`. Фильтры:
+На главной по умолчанию `period=12m`, `hideCancelled=false`. Фильтр статуса — Popover с чекбоксами и счётчиками; период — «За 12 месяцев», годы из данных и «Всё время»; «Скрыть отменённые» — switch. Состояние пишется в query `status`, `period`, `hideCancelled` через `router.replace`; фильтрация клиентская, чистыми функциями `app/utils/orderFilters.ts`.
 
-- статус — Popover с чекбоксами и счётчиками, вызывается кнопкой; поддерживается несколько значений;
-- период — «За 12 месяцев», доступные годы из данных и «За всё время»;
-- «Скрыть отменённые» — роль switch.
+Карточка списка содержит номер, дату, бейдж состояния с иконкой, пять миниатюр, итог и количество позиций. После правки/оплаты/подтверждения уточнений очищается кэш `orders`.
 
-Состояние фильтров синхронизируется с query-параметрами `status`, `period`, `hideCancelled` через `router.replace`. Фильтрация клиентская и реализована чистыми функциями в `app/utils/orderFilters.ts`: демо-набор мал, серверных query-фильтров и пагинации нет.
+## Детальная заявка
 
-Карточка содержит номер, дату, бейдж состояния (иконка + подпись), ровно пять миниатюр из `previewItems`, итог и количество позиций. Детальная страница получает полный DTO по номеру из маршрута. После правки или демо-оплаты вызывается `clearNuxtData("orders")`, чтобы список и счета не показывали старые данные.
+- В шапке только H1 «Заявка №…», ссылка «Все заказы» и компактный `dl` с реквизитами рядом с H1 (на узком экране — под ним). Нет eyebrow «Кабинет покупателя», лид-строки, бейджа «Учебные данные» и большой карточки плательщика.
+- `OrderProgress` — единая верхняя карточка «Ход обработки» с тональностью прежнего героя. В ней таймлайн, справа виджет `matchedCount / totalCount` с подписью «позиций обработано», ниже информер «Что дальше» с иконкой текущего отображаемого состояния.
+- Для `clarification` в информере — имена уточняемых позиций, вопросы по ним, кнопка «Подтвердить» (disabled до выбора по всем позициям, UTooltip при наведении) и ошибка подтверждения. В статусах без уточнения кнопки нет.
+- `OrderSummary` — единственный заголовок «Сумма заявки»; ссылка на не вошедшие товары к якорю `#excluded-items`; блок оплаты только при `paymentStatus !== "unpaid"`; скачивание только при `order.invoice`; «Оплатить» / «Редактировать».
+- `DemoPayModal` перед суммой показывает красную рамку «Некоторые товары не вошли в счёт» со списком не `matched`-позиций и миниатюрами.
+- `OrderItems` делит позиции на `clarification` (сверху), `matched` и нижний блок `#excluded-items` (`pending`, `not_offered`, `removed`). `OrderItemCard` — две колонки: слева фото → сумма → статус, справа «Вы запросили» → «Предложено». Номера позиций не выводятся. Для `clarification` вместо одного предложения — radio-карточки вариантов и «Удалить позицию».
 
-## Демо-сессия и поток данных
+## Демо-сессия, уточнения и данные
 
-Авторизации по условию задания нет. Вместо неё каждый браузер получает изолированную демо-сессию: Nuxt-серверный middleware `frontend/server/middleware/demo-session.ts` читает/ставит HttpOnly cookie `buyer_demo_session` с UUID (`SameSite=Lax`, `Secure` в production).
+Каждый браузер получает UUID-cookie `buyer_demo_session` (HttpOnly, SameSite=Lax, Secure в prod). Nuxt middleware передаёт её в SSR как `X-Demo-Session`; браузерные запросы идут через прокси на ту же cookie. Все выборки заказа ограничены парой `session_id + number`.
 
-В SSR-запросах Nuxt передаёт id сессии в FastAPI заголовком `X-Demo-Session`, в браузере тот же id приходит в cookie. При обычных запросах к `/api` работает прокси Nitro в dev и Caddy в prod — CORS не нужен.
-
-При первом обращении API для новой сессии создаёт **18 заявок** (см. `build_demo_order_specs` в `app/domain/demo_states.py`) и сохраняет сессию. Повторные обращения набор не пересоздают. Все операции выбирают заказ по паре `session_id + number`, поэтому подмена номера из чужой сессии возвращает 404.
+При первом обращении `ensure_demo_cabinet` создаёт 18 заявок из `build_demo_order_specs`, привязанных к `DemoSession.created_at`. Восемь свежих покрывают все прежние состояния; ещё 10 — прошлые три года (4 + 4 + 2). Номер 853933 — исходный `sourcing`, остальные последовательные. В сиде `clarification` две позиции (3 и 4) переводятся в статус `clarification`; им задаются вопросы и варианты из `CLARIFICATION_PRESETS`. Их начальная сумма не входит в `totalKopecks`: 122 316 ₽ против 131 786 ₽ у готового предложения.
 
 База:
 
-- `demo_sessions` — id сессии, метки времени; связь один-ко-многим с заявками;
-- `orders` — номер, `created_at` (дата заявки), статусы, `offer_revision`, реквизиты; уникальность `(session_id, number)`; поле `demo_scenario` удалено;
-- `order_items` — позиции: оба наименования, SKU, количество, единица, цена в копейках, срок, статус (`matched`, `pending`, `not_offered`, `removed`), ключ изображения;
-- `invoices` — редакции счёта: номер, ревизия, имя файла, `storage_key`, учебный признак, примечание, дата.
+- `demo_sessions` — сессия, `created_at` (якорь дат), `last_seen_at`; один-ко-многим с заявками;
+- `orders` — номер, даты, статусы, `offer_revision`, реквизиты; unique `(session_id, number)`;
+- `order_items` — позиции: оба наименования, SKU, количество, единица, цена в копейках, срок, `status` (`matched | pending | not_offered | removed | clarification`), `image_key`, `clarification_question`;
+- `order_item_options` — варианты для уточнения: id, `order_item_id`, `sort_order`, `title`, `supplier_sku`, `unit_price_kopecks`, `shipping_eta`;
+- `invoices` — редакции счёта: номер, ревизия, файл, `storage_key`, учебный признак, заметка, дата.
 
-Деньги — только целые копейки. Сумма строки и итог считаются на сервере по строкам `matched`; неоценённые и исключённые строки в итог не входят. `totalIsFinal` истинно только для `offer_ready` и последующих рабочих статусов при отсутствии `pending`; после возврата в подбор итог снова предварительный. История статусов и аудит не хранятся: фазы выводятся из текущего состояния, ревизия предложения фиксирует правки.
+Сумма и счётчики считаются сервером из позиций: в итог входят только `matched`. `clarificationCount` — число неразрешённых уточнений. У позиции в DTO есть `clarificationQuestion` и `clarificationOptions` (`id`, `title`, `supplierSku`, `unitPriceKopecks`, `shippingEta`).
 
-## Сид и счета
+`confirm_clarification` проверяет, что заявка в `clarification`, `expectedRevision` совпадает, даны выборы ровно для всех уточняемых позиций и только из их вариантов. `optionId = null` — удалить. Изменения применяются атомарно; должен остаться хотя бы один `matched`; после успеха `clarificationCount = 0`, `workflowStatus = offer_ready`, `totalIsFinal = true`, создаётся первичная редакция счёта. При ошибке — откат. Повторный вызов даёт 409. Черновик выбора до подтверждения живёт только в состоянии страницы (position → optionId | remove).
 
-Набор — это 18 копий шаблона 853933. Восемь свежих заявок (давность 2–63 дня) покрывают все восемь прежних демо-состояний, включая оплачиваемое предложение. Ещё десять распределены по предыдущим трём календарным годам: 4 + 4 + 2. Даты считаются от момента создания сессии, поэтому окно 12 месяцев не устаревает. Номер 853933 остаётся у исходной заявки в `sourcing`; остальные получают последовательные номера от 853932 вниз.
+## Счета, правка и reset
 
-Для исходной заявки PDF — предоставленный `invoice-demo.pdf` байт-в-байт. Для производных ReportLab формирует первичный учебный счёт с их номером `DEMO-<number>`, датой заявки и пометкой об учебном документе. После правки генерируется новая редакция с «ИЗМЕНЕНИЕ №N»; прежняя остаётся в истории БД, но текущей считается только максимальная ревизия. «Счета» строятся из того же списка `/api/orders`, в котором уже есть текущий `invoice`; отдельный API не нужен.
+`available_invoice(order)` возвращает редакцию только для workflow `offer_ready`, `processing`, `shipped`, `completed`, `cancelled` и только при наличии записи счёта. Для `received`, `sourcing`, `clarification` DTO отдаёт `invoice: null`, ссылки в UI нет, а `GET /api/orders/{number}/invoice` возвращает 404. После правки `apply_order_edit` переводит заявку в `sourcing` (и сбрасывает `failed → unpaid`), увеличивает `offerRevision` и формирует новую редакцию, но она снова недоступна до нового `offer_ready`. После подтверждения уточнений счёт становится доступен.
 
-Схема менялась несовместимо (снят unique с `orders.session_id`, удалено `demo_scenario`). Alembic в прототипе нет: после обновления кода старый локальный том нужно пересоздать командой `docker compose down -v`, затем `docker compose up -d --build`. Это только демо-данные.
+`POST /api/demo/reset` для текущей сессии удаляет все её заказы и каталоги `data/invoices/<id>`, затем сидирует набор заново от `session.created_at`. Чужие сессии не меняются. Действие вызывается из меню пользователя после UModal-подтверждения; frontend очищает `clearNuxtData()` и переходит на `/`.
+
+Схема вновь несовместима: добавлены `clarification_question`, таблица `order_item_options`, новый статус и nullable invoice. Alembic нет; локальный демо-том нужно пересоздать (`docker compose down -v`, затем `docker compose up -d --build`).
 
 ## API
 
-Базовый префикс — `/api`; JSON в camelCase. Документация OpenAPI — `/api/docs`.
-
 | Метод и путь | Назначение |
 | --- | --- |
-| `GET /api/health` | Проверка API и доступа к SQLite. |
-| `GET /api/orders` | Список `OrderSummaryOut` текущей сессии, новые сверху; при первом обращении создаёт набор. |
-| `GET /api/orders/{number}` | Полный `OrderOut` по номеру заявки сессии. |
-| `PATCH /api/orders/{number}/items` | Сохранить состав и количество оценённых позиций; тело `{ expectedRevision, items: [{ position, quantity, included }] }`. После изменений — `sourcing`. |
-| `GET /api/orders/{number}/invoice` | Текущая редакция PDF с `Content-Disposition: attachment` и `Cache-Control: no-store`. |
-| `POST /api/orders/{number}/demo-pay` | `{ expectedRevision }` — демонстрационный переход готового предложения в `processing + paid`. |
-| `GET /api/profile` | Учебный профиль из реквизитов плательщика: name, email, inn. |
+| `GET /api/health` | Проверка API и SQLite. |
+| `GET /api/orders` | Список `OrderSummaryOut` сессии, новые сверху; создаёт набор при первом обращении. |
+| `GET /api/orders/{number}` | Полный `OrderOut` по номеру. |
+| `PATCH /api/orders/{number}/items` | Правка количества/состава; `{ expectedRevision, items: [{ position, quantity, included }] }`; после изменений — `sourcing`. |
+| `POST /api/orders/{number}/clarification/confirm` | `{ expectedRevision, choices: [{ position, optionId }] }`; `optionId: null` — удалить. Переводит в `offer_ready` и выпускает счёт. |
+| `GET /api/orders/{number}/invoice` | Текущая доступная редакция PDF; 404, если счёта ещё нет. |
+| `POST /api/orders/{number}/demo-pay` | `{ expectedRevision }` — переход в `processing + paid`. |
+| `GET /api/profile` | Учебный профиль: name, email, inn. |
+| `POST /api/demo/reset` | Сброс текущей сессии к исходному набору; `{ ok: true }`. |
 
-`OrderSummaryOut`: `number`, `createdAt`, `workflowStatus`, `paymentStatus`, `totalCount`, счётчики matched/pending/notOffered/removed, `totalKopecks`, `totalIsFinal`, `previewItems` (не более пяти позиций с `position`, `clientName`, `imageUrl`), `invoice`.
+`OrderSummaryOut`: number, createdAt, workflowStatus, paymentStatus, totalCount, matchedCount, pendingCount, notOfferedCount, removedCount, clarificationCount, totalKopecks, totalIsFinal, previewItems (до 5), `invoice: InvoiceOut | null`. `OrderOut` дополнительно: offerRevision, canEdit, canDemoPay, payer, invoice | null, items; у позиции — clarificationQuestion и clarificationOptions. `InvoiceOut`: number, revision, filename, downloadUrl, isTraining, note, createdAt.
 
-`OrderOut` дополнительно содержит `offerRevision`, `canEdit`, `canDemoPay`, `payer`, полный `items` и `invoice`. У `InvoiceOut` есть `createdAt`, `revision`, `filename`, `downloadUrl`.
-
-Ошибки: `404` — неизвестная заявка; `422` — неверные поля, пустой заказ, попытка включить позицию без цены; `409` — заявка уже не редактируется или `expectedRevision` устарела; `400` — нет/битый id сессии. Тексты в `detail` показываются пользователю.
-
-Старые `GET/POST /api/demo/scenarios*` удалены. Демо-состояния стали внутренними шаблонами сида, а не публичным переключателем.
-
-## Изменение заказа и счёт
-
-1. `PATCH` проверяет статус (`offer_ready`) и платёж (`unpaid`/`failed`), ревизию и полноту набора оценённых позиций.
-2. Сервер применяет только количество и признак включения; цены берутся из БД. Должна остаться хотя бы одна позиция `matched`. No-op возвращает заявку без смены статуса и ревизии.
-3. При реальных изменениях `offer_revision` увеличивается, заявка переходит в `sourcing`, а `failed` сбрасывается в `unpaid`. Создаётся PDF новой редакции через ReportLab (DejaVu Sans с кириллицей), затем транзакция коммитится; ошибка генерации откатывает всё.
-4. После сохранения `canEdit` и `canDemoPay` ложны, `totalIsFinal` ложен. UI показывает «Изменения приняты», предварительную сумму и предлагает дождаться нового предложения. Повторный `PATCH` или `demo-pay` возвращает 409.
-5. `GET .../invoice` всегда отдаёт последнюю редакцию. В сгенерированной редакции перечислены включённые позиции, количества, цены, суммы, итог и строки, не вошедшие в счёт.
+Ошибки: 400 — нет/битый id сессии; 404 — неизвестная заявка или недоступный счёт; 422 — неверные поля/выбор, пустой заказ; 409 — неверное состояние или устаревшая ревизия. Тексты в `detail` показывает UI.
 
 ## Frontend
 
-- `app/layouts/default.vue` — общий каркас, skip-link, хэдер, сайдбар, учебный дисклеймер.
-- `app/components/layout/*` — `AppHeader`, `AppSidebar`, `AppUserButton`, `TrainingNotice`.
-- `app/pages/index.vue` — список заказов и URL-синхронизация фильтров; `app/pages/orders/[number].vue` — детальная заявка; `app/pages/invoices.vue` — счета.
-- `app/components/orders/*` — `OrderCard`, `OrdersFilterBar`, `OrderStatusBadge`, `OrderStatusIcon`, `SourcingStatusSvg`, `ShippedStatusSvg`.
-- `app/components/order/*` — hero, таймлайн, позиции, итог, плательщик, редактор, модалка демо-оплаты.
-- `app/composables/useDemoApiContext.ts` — SSR-заголовок сессии и внутренний origin; `useOrders`, `useOrder(number)`, `useProfile` — загрузка и мутации.
-- `app/utils/workflow.ts` — подписи/Lucide-иконки/тональности состояний, производное отображаемое состояние, тексты, timeline, черновик; `orderFilters.ts` — фильтрация и варианты периода; `date.ts` — даты; `money.ts` — формат рублей и склонения.
-- Тесты: Vitest (20), Playwright (9, включая мобильный 390 px), backend pytest (28).
+- `app/layouts/default.vue`, `app/components/layout/*` — каркас, AppHeader, AppSidebar, AppUserButton (включая reset), TrainingNotice.
+- `app/pages/index.vue` — список и фильтры; `app/pages/orders/[number].vue` — детальная; `app/pages/invoices.vue` — счета (фильтрует `invoice === null`).
+- `app/components/orders/*` — карточка списка, фильтры, статусный бейдж/иконки, два SVG.
+- `app/components/order/*` — OrderProgress, OrderItems, OrderItemCard, OrderSummary, OrderEditDrawer, DemoPayModal. Старые OrderHero, StatusTimeline и PayerCard удалены.
+- `app/composables` — useDemoApiContext, useOrders, useOrder (правка, demoPay, confirmClarification), useProfile, useDemoReset.
+- `app/utils` — workflow (подписи, состояния, next-тексты, таймлайн, черновик), clarification (черновик, суммы, payload, группировка), orderFilters, date, money.
+- Тесты: backend 33, Vitest 23, Playwright 12 (включая мобильный 390 px).
 
 ## Технические решения и ограничения
 
-- **SSR первого экрана.** Данные приходят при серверном рендере; токен сессии на SSR передаётся заголовком, на клиенте работает cookie. После мутаций очищается кэш списка, иначе карточка показывала бы старый статус.
-- **Один API-процесс и SQLite.** Для демо-набора этого достаточно; включены foreign keys, WAL и busy timeout. Alembic не добавлен: схема создаётся при старте, для обновления схемы требуется пересоздать демо-том.
-- **Редактирование меняет этап.** Сохранение правки переводит заявку в `sourcing`; автоматического возврата в `offer_ready` без менеджерского интерфейса нет. Это следствие требования, а не ошибка.
-- **Оплата демонстрационная.** Никакого платёжного шлюза, хранения карт и списания нет.
-- **Ограничения прототипа**: нет авторизации/личного кабинета, админки, каталога для добавления новых товаров, истории изменения статусов и фискальной значимости PDF. Демо-сессии не являются защищёнными аккаунтами.
+- **SSR + демо-сессии.** Данные приходят при серверном рендере; токен на SSR идёт заголовком, на клиенте — cookie. После мутаций чистится кэш `orders`; после reset — все данные Nuxt.
+- **SQLite без Alembic.** Схема создаётся при старте; обновление несовместимой схемы требует пересоздать демо-том. Для прод-данных нужна настоящая миграция.
+- **Уточнение — интерактивный черновик.** Выборы не сохраняются до нажатия «Подтвердить»; при уходе со страницы выбор сбрасывается. После подтверждения сервер — источник истины.
+- **Правка меняет этап.** Сохранение правки переводит в `sourcing`; автоматического возврата в `offer_ready` без менеджера нет. После правки счёт недоступен.
+- **Оплата демонстрационная**, платёжный шлюз не подключён. После `demo-pay` блок «Оплата» появляется.
+- **Ограничения прототипа**: нет авторизации, админки, каталога новых товаров, истории статусов и фискальной значимости PDF. Демо-сессии не являются защищёнными аккаунтами.

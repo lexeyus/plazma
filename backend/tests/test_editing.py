@@ -39,8 +39,7 @@ def test_edit_moves_offer_back_to_sourcing(client) -> None:
     assert edited["totalIsFinal"] is False
     assert edited["canEdit"] is False
     assert edited["canDemoPay"] is False
-    assert edited["invoice"]["revision"] == 1
-    assert edited["invoice"]["filename"].endswith("-r1.pdf")
+    assert edited["invoice"] is None
 
     fresh = read_order(client, number)
     assert fresh["workflowStatus"] == "sourcing"
@@ -51,7 +50,7 @@ def test_edit_moves_offer_back_to_sourcing(client) -> None:
     summary = next(item for item in read_orders(client) if item["number"] == number)
     assert summary["workflowStatus"] == "sourcing"
     assert summary["totalKopecks"] == 13_586_200
-    assert summary["invoice"]["revision"] == 1
+    assert summary["invoice"] is None
 
     retry = client.patch(
         f"/api/orders/{number}/items",
@@ -78,7 +77,7 @@ def test_edit_can_remove_a_line(client) -> None:
     assert data["items"][0]["unitPriceKopecks"] == 203_800
     assert data["totalKopecks"] == 13_178_600 - 1_630_400
     assert data["canEdit"] is False
-    assert data["invoice"]["revision"] == 1
+    assert data["invoice"] is None
 
 
 def test_failed_payment_is_reset_when_edit_is_saved(client, app) -> None:

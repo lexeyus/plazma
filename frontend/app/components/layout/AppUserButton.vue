@@ -1,5 +1,10 @@
 <script setup lang="ts">
 const { profile } = useProfile();
+const toast = useToast();
+const { pending: resetting, error: resetError, resetDemo } = useDemoReset();
+
+const menuOpen = ref(false);
+const resetConfirmOpen = ref(false);
 
 const fullName = computed(() => profile.value?.name ?? "Учебный покупатель");
 const initials = computed(() => {
@@ -9,10 +14,28 @@ const initials = computed(() => {
     .filter((word) => word && !["ООО", "АО", "ОАО", "ЗАО"].includes(word.toUpperCase()));
   return words.slice(0, 2).map((word) => word[0]?.toUpperCase()).join("") || "УП";
 });
+
+function askReset(): void {
+  menuOpen.value = false;
+  resetError.value = "";
+  resetConfirmOpen.value = true;
+}
+
+async function confirmReset(): Promise<void> {
+  const ok = await resetDemo();
+  if (ok) {
+    resetConfirmOpen.value = false;
+    toast.add({
+      title: "Демо-данные сброшены",
+      description: "Исходные 18 заявок снова доступны в кабинете.",
+      color: "success",
+    });
+  }
+}
 </script>
 
 <template>
-  <UPopover :ui="{ content: 'w-80 max-w-[calc(100vw-24px)] p-0' }">
+  <UPopover v-model:open="menuOpen" :ui="{ content: 'w-80 max-w-[calc(100vw-24px)] p-0' }">
     <button
       type="button"
       class="user-button"
@@ -48,9 +71,45 @@ const initials = computed(() => {
         <p class="user-card__note">
           Учебные реквизиты вымышлены и не относятся к реальной организации.
         </p>
+        <div class="user-card__actions">
+          <button type="button" class="reset-demo-button" @click="askReset">
+            <UIcon name="i-lucide-rotate-ccw" aria-hidden="true" />
+            <span>Сбросить демо-данные</span>
+          </button>
+        </div>
       </div>
     </template>
   </UPopover>
+
+  <UModal
+    v-model:open="resetConfirmOpen"
+    title="Сбросить демо-данные?"
+    description="Все изменения в этой демо-сессии будут потеряны."
+    :dismissible="!resetting"
+    :ui="{ content: 'sm:max-w-[480px]' }"
+  >
+    <template #body>
+      <div class="reset-confirm">
+        <p>
+          Все изменения, выбранные варианты и новые редакции счетов в этой демо-сессии будут потеряны. Исходные 18 заявок восстановятся.
+        </p>
+        <UAlert
+          v-if="resetError"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-circle-alert"
+          :description="resetError"
+          role="alert"
+        />
+      </div>
+    </template>
+    <template #footer>
+      <div class="reset-confirm__footer">
+        <UButton color="neutral" variant="ghost" label="Отмена" :disabled="resetting" @click="resetConfirmOpen = false" />
+        <UButton color="error" icon="i-lucide-rotate-ccw" label="Сбросить" :loading="resetting" @click="confirmReset" />
+      </div>
+    </template>
+  </UModal>
 </template>
 
 <style scoped>
@@ -186,6 +245,59 @@ const initials = computed(() => {
   color: var(--text-faint);
   font-size: 0.7rem;
   line-height: 1.5;
+}
+
+.user-card__actions {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.reset-demo-button {
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--danger);
+  background: transparent;
+  font: inherit;
+  font-size: 0.77rem;
+  font-weight: 600;
+  text-align: left;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+
+.reset-demo-button:hover {
+  border-color: #f1cbc6;
+  background: var(--danger-soft);
+}
+
+.reset-demo-button :deep(svg) {
+  width: 15px;
+  height: 15px;
+}
+
+.reset-confirm p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.reset-confirm :deep(.u-alert),
+.reset-confirm [role="alert"] {
+  margin-top: 13px;
+}
+
+.reset-confirm__footer {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 @media (max-width: 640px) {

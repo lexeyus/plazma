@@ -28,6 +28,14 @@ class PayerOut(ApiModel):
     note: str
 
 
+class ClarificationOptionOut(ApiModel):
+    id: int
+    title: str
+    supplier_sku: str | None
+    unit_price_kopecks: int
+    shipping_eta: str | None
+
+
 class OrderItemOut(ApiModel):
     position: int
     client_name: str
@@ -40,6 +48,8 @@ class OrderItemOut(ApiModel):
     shipping_eta: str | None
     status: str
     image_url: str
+    clarification_question: str | None
+    clarification_options: list[ClarificationOptionOut]
 
 
 class InvoiceOut(ApiModel):
@@ -68,10 +78,11 @@ class OrderSummaryOut(ApiModel):
     pending_count: int
     not_offered_count: int
     removed_count: int
+    clarification_count: int
     total_kopecks: int
     total_is_final: bool
     preview_items: list[OrderPreviewItemOut]
-    invoice: InvoiceOut
+    invoice: InvoiceOut | None
 
 
 class OrderOut(ApiModel):
@@ -85,12 +96,13 @@ class OrderOut(ApiModel):
     pending_count: int
     not_offered_count: int
     removed_count: int
+    clarification_count: int
     total_kopecks: int
     total_is_final: bool
     can_edit: bool
     can_demo_pay: bool
     payer: PayerOut
-    invoice: InvoiceOut
+    invoice: InvoiceOut | None
     items: list[OrderItemOut]
 
 
@@ -130,3 +142,25 @@ class EditOrderIn(StrictApiModel):
 
 class DemoPayIn(StrictApiModel):
     expected_revision: int = Field(ge=0)
+
+
+class ClarificationChoiceIn(StrictApiModel):
+    position: int = Field(ge=1, le=10)
+    option_id: int | None
+
+
+class ConfirmClarificationIn(StrictApiModel):
+    expected_revision: int = Field(ge=0)
+    choices: list[ClarificationChoiceIn] = Field(min_length=1)
+
+    @field_validator("choices")
+    @classmethod
+    def _positions_are_unique(cls, choices: list[ClarificationChoiceIn]) -> list[ClarificationChoiceIn]:
+        positions = [choice.position for choice in choices]
+        if len(positions) != len(set(positions)):
+            raise ValueError("Позиции в запросе не должны повторяться")
+        return choices
+
+
+class ResetOut(ApiModel):
+    ok: bool

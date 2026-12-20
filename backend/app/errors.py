@@ -24,3 +24,7 @@ class SessionError(AppError):
 
 class InvoiceError(AppError):
     status_code = 500
+
+
+class InvoiceUnavailableError(AppError):
+    status_code = 404
