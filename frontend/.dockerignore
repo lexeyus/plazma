@@ -1,0 +1,11 @@
+node_modules
+.nuxt
+.output
+.data
+.nitro
+.vite
+tests
+test-results
+playwright-report
+*.log
+.env*

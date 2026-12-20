@@ -1,0 +1,97 @@
+export type WorkflowStatus =
+  | "received"
+  | "sourcing"
+  | "clarification"
+  | "offer_ready"
+  | "processing"
+  | "shipped"
+  | "completed"
+  | "cancelled";
+
+export type PaymentStatus = "unpaid" | "processing" | "paid" | "failed" | "refunded";
+
+export type ItemStatus = "matched" | "pending" | "not_offered" | "removed";
+
+export interface Payer {
+  name: string;
+  inn: string;
+  kpp: string;
+  address: string;
+  email: string;
+  isFictional: boolean;
+  note: string;
+}
+
+export interface InvoiceInfo {
+  number: string;
+  revision: number;
+  filename: string;
+  downloadUrl: string;
+  isTraining: boolean;
+  note: string;
+}
+
+export interface OrderItem {
+  position: number;
+  clientName: string;
+  supplierName: string | null;
+  supplierSku: string | null;
+  quantity: number;
+  unit: string;
+  unitPriceKopecks: number | null;
+  lineTotalKopecks: number | null;
+  shippingEta: string | null;
+  status: ItemStatus;
+  imageUrl: string;
+}
+
+export interface Order {
+  number: string;
+  workflowStatus: WorkflowStatus;
+  paymentStatus: PaymentStatus;
+  offerRevision: number;
+  demoScenario: string | null;
+  totalCount: number;
+  matchedCount: number;
+  pendingCount: number;
+  notOfferedCount: number;
+  removedCount: number;
+  totalKopecks: number;
+  totalIsFinal: boolean;
+  canEdit: boolean;
+  canDemoPay: boolean;
+  payer: Payer;
+  invoice: InvoiceInfo;
+  items: OrderItem[];
+}
+
+export interface DemoScenario {
+  key: string;
+  title: string;
+  description: string;
+}
+
+export interface EditItemPayload {
+  position: number;
+  quantity: number;
+  included: boolean;
+}
+
+export interface EditPayload {
+  expectedRevision: number;
+  items: EditItemPayload[];
+}
+
+export type UiColor = "primary" | "secondary" | "success" | "info" | "warning" | "error" | "neutral";
+
+export interface DraftRow {
+  position: number;
+  supplierName: string;
+  supplierSku: string | null;
+  unit: string;
+  unitPriceKopecks: number;
+  originalQuantity: number;
+  originalIncluded: boolean;
+  quantity: number;
+  included: boolean;
+}
