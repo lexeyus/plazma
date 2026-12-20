@@ -226,10 +226,13 @@ test("offer detail: cleaned header, merged progress card, compact requisites and
   const itemBox = await firstItem.boundingBox();
   const badgeBox = await firstItem.locator(".order-item__status").boundingBox();
   const qtyBox = await firstItem.locator(".item-request__qty").boundingBox();
-  expect(itemBox && badgeBox && qtyBox).toBeTruthy();
+  const nameBox = await firstItem.locator(".item-request__name-row .item-name").boundingBox();
+  expect(itemBox && badgeBox && qtyBox && nameBox).toBeTruthy();
   expect(Math.abs((badgeBox!.x + badgeBox!.width) - (itemBox!.x + itemBox!.width))).toBeLessThan(40);
   expect(badgeBox!.y - itemBox!.y).toBeLessThan(45);
   expect(qtyBox!.x).toBeGreaterThan(itemBox!.x + itemBox!.width / 2);
+  expect(qtyBox!.y - nameBox!.y).toBeGreaterThanOrEqual(-2);
+  expect(qtyBox!.y - nameBox!.y).toBeLessThan(12);
   await expect(firstItem.locator(".item-offer__unit-price")).toContainText("2 038 ₽ / шт.");
 
   const excludedLink = page.locator(".excluded-link");

@@ -88,20 +88,20 @@ const lineHint = computed(() => {
       <div class="item-request">
         <div class="item-request__topline">
           <span class="item-kicker">Вы запросили</span>
-          <span class="item-request__meta">
-            <span class="item-request__qty">
-              <span class="money">{{ item.quantity }}</span> {{ item.unit }}
-            </span>
-            <UBadge
-              class="order-item__status"
-              :color="statusMeta[item.status].color"
-              variant="soft"
-              size="sm"
-              :label="statusMeta[item.status].label"
-            />
+          <UBadge
+            class="order-item__status"
+            :color="statusMeta[item.status].color"
+            variant="soft"
+            size="sm"
+            :label="statusMeta[item.status].label"
+          />
+        </div>
+        <div class="item-request__name-row">
+          <h3 class="item-name">{{ item.clientName }}</h3>
+          <span class="item-request__qty">
+            <span class="money">{{ item.quantity }}</span> {{ item.unit }}
           </span>
         </div>
-        <h3 class="item-name">{{ item.clientName }}</h3>
       </div>
 
       <div v-if="isClarification" class="item-offer item-offer--clarification">
@@ -341,17 +341,20 @@ const lineHint = computed(() => {
   gap: 6px 10px;
 }
 
-.item-request__meta {
+.item-request__name-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px 10px;
-  margin-left: auto;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.item-request__name-row .item-name {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .item-request__qty {
-  margin: 0;
+  flex: 0 0 auto;
+  margin: 5px 0 0;
   color: var(--text-muted);
   line-height: 1.35;
   font-size: 0.77rem;
