@@ -1,0 +1,48 @@
+# Local assignment inputs
+.local/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+backend/.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Node / Nuxt
+node_modules/
+.nuxt/
+.output/
+.data/
+.nitro/
+.nitro-cache/
+.vite/
+coverage/
+
+# Databases and uploaded/generated data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+backend/data/
+frontend/.data/
+
+# Tests, screenshots and local logs
+playwright-report/
+test-results/
+blob-report/
+*.log
+artifacts/local/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.tmp/
