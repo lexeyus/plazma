@@ -219,7 +219,18 @@ test("offer detail: cleaned header, merged progress card, compact requisites and
   await expect(page.getByRole("button", { name: /Оплатить счёт/ })).toHaveCount(0);
   await expect(page.locator("a.download-link")).toHaveCount(1);
   await expect(page.locator(".order-item__index")).toHaveCount(0);
-  await expect(page.locator(".order-item").first().locator(".order-item__thumb")).toBeVisible();
+  const firstItem = page.locator(".order-item").first();
+  await expect(firstItem.locator(".order-item__thumb")).toBeVisible();
+  await expect(firstItem.locator(".item-request__qty")).toHaveText("8 шт.");
+  await expect(firstItem.locator(".item-request__topline .order-item__status")).toContainText("Подобрано");
+  const itemBox = await firstItem.boundingBox();
+  const badgeBox = await firstItem.locator(".order-item__status").boundingBox();
+  const qtyBox = await firstItem.locator(".item-request__qty").boundingBox();
+  expect(itemBox && badgeBox && qtyBox).toBeTruthy();
+  expect(Math.abs((badgeBox!.x + badgeBox!.width) - (itemBox!.x + itemBox!.width))).toBeLessThan(40);
+  expect(badgeBox!.y - itemBox!.y).toBeLessThan(45);
+  expect(qtyBox!.x).toBeGreaterThan(itemBox!.x + itemBox!.width / 2);
+  await expect(firstItem.locator(".item-offer__unit-price")).toContainText("2 038 ₽ / шт.");
 
   const excludedLink = page.locator(".excluded-link");
   await expect(excludedLink).toContainText("1 не вошла в предложение");
@@ -343,6 +354,8 @@ test("clarification: disabled confirm with tooltip, live totals, delete variant 
   await expect(attentionItems).toHaveCount(2);
   await expect(page.locator(".order-item").first()).toHaveAttribute("data-status", "clarification");
   await expect(attentionItems.first().locator(".clarification-option")).toHaveCount(4);
+  await expect(attentionItems.first().locator(".clarification-option").first()).toContainText("/ шт.");
+  await expect(attentionItems.first().locator(".clarification-option").first()).toContainText("за 12 шт.");
   await expect(page.locator('.order-item[data-status="matched"]')).toHaveCount(7);
 
   const confirmButton = page.getByRole("button", { name: "Подтвердить", exact: true });

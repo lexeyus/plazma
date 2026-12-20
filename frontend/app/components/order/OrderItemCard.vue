@@ -82,21 +82,26 @@ const lineHint = computed(() => {
         <div class="line-calc">{{ lineHint }}</div>
       </div>
 
-      <UBadge
-        :color="statusMeta[item.status].color"
-        variant="soft"
-        size="sm"
-        :label="statusMeta[item.status].label"
-      />
     </div>
 
     <div class="order-item__body">
       <div class="item-request">
-        <span class="item-kicker">Вы запросили</span>
+        <div class="item-request__topline">
+          <span class="item-kicker">Вы запросили</span>
+          <span class="item-request__meta">
+            <span class="item-request__qty">
+              <span class="money">{{ item.quantity }}</span> {{ item.unit }}
+            </span>
+            <UBadge
+              class="order-item__status"
+              :color="statusMeta[item.status].color"
+              variant="soft"
+              size="sm"
+              :label="statusMeta[item.status].label"
+            />
+          </span>
+        </div>
         <h3 class="item-name">{{ item.clientName }}</h3>
-        <p class="item-request__qty">
-          <span class="money">{{ item.quantity }}</span> {{ item.unit }}
-        </p>
       </div>
 
       <div v-if="isClarification" class="item-offer item-offer--clarification">
@@ -132,8 +137,8 @@ const lineHint = computed(() => {
               </span>
             </span>
             <span class="clarification-option__price">
-              <strong class="money">{{ formatKopecks(option.unitPriceKopecks) }}</strong>
-              <span>за {{ item.unit }} · {{ formatKopecks(option.unitPriceKopecks * item.quantity) }}</span>
+              <strong class="money">{{ formatKopecks(option.unitPriceKopecks) }} / {{ item.unit }}</strong>
+              <span>{{ formatKopecks(option.unitPriceKopecks * item.quantity) }} за {{ item.quantity }} {{ item.unit }}</span>
             </span>
           </label>
 
@@ -165,6 +170,10 @@ const lineHint = computed(() => {
       >
         <span class="item-kicker">Предложено</span>
         <p class="item-name item-name--offer">{{ item.supplierName }}</p>
+        <p v-if="item.unitPriceKopecks !== null" class="item-offer__unit-price">
+          <span>Цена за единицу</span>
+          <strong class="money">{{ formatKopecks(item.unitPriceKopecks) }} / {{ item.unit }}</strong>
+        </p>
         <div class="item-offer__meta">
           <span v-if="item.supplierSku" class="mono">Артикул {{ item.supplierSku }}</span>
           <span v-if="item.shippingEta && item.status === 'matched'" class="eta">
@@ -324,10 +333,33 @@ const lineHint = computed(() => {
   font-weight: 590;
 }
 
+.item-request__topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.item-request__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  margin-left: auto;
+}
+
 .item-request__qty {
-  margin: 7px 0 0;
+  margin: 0;
   color: var(--text-muted);
+  line-height: 1.35;
   font-size: 0.77rem;
+  white-space: nowrap;
+}
+
+.order-item__status {
+  flex: 0 0 auto;
 }
 
 .item-offer {
@@ -509,6 +541,23 @@ const lineHint = computed(() => {
   color: var(--text-muted);
   font-size: 0.69rem;
   line-height: 1.35;
+}
+
+.item-offer__unit-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  color: var(--text-faint);
+  font-size: 0.69rem;
+  line-height: 1.4;
+}
+
+.item-offer__unit-price strong {
+  color: var(--text-base);
+  font-size: 0.76rem;
+  font-weight: 640;
 }
 
 .item-offer__meta .mono {
