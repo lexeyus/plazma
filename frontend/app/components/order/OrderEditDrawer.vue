@@ -52,8 +52,12 @@ function adjustQuantity(row: DraftRow, delta: number): void {
   row.quantity = Math.min(999, Math.max(1, current + delta));
 }
 
-function onQuantityInput(row: DraftRow, event: Event): void {
-  const raw = (event.target as HTMLInputElement).value;
+function quantityValue(row: DraftRow): string {
+  return Number.isFinite(row.quantity) ? String(row.quantity) : "";
+}
+
+function onQuantityInput(row: DraftRow, value: string | number | undefined): void {
+  const raw = value === undefined ? "" : String(value);
   row.quantity = raw === "" ? Number.NaN : Number(raw);
 }
 
@@ -96,21 +100,20 @@ function reloadPage(): void {
     title="Изменение заказа"
     description="Количество и состав оценённых позиций. Изменения вступят в силу после сохранения."
     :dismissible="!saving"
-    :ui="{ content: 'w-full sm:max-w-[590px]' }"
   >
     <template #body>
-      <div class="edit-drawer">
-        <div class="edit-drawer__note">
-          <UIcon name="i-lucide-pencil-line" aria-hidden="true" />
-          <p>
-            После сохранения заявка перейдёт в статус «Подбираем товары»: мы заново проверим новый состав и сформируем предложение. Сумма станет предварительной; счёт по новому предложению появится после его готовности.
-          </p>
-        </div>
+      <div class="grid gap-4">
+        <UAlert color="info" icon="i-lucide-pencil-line">
+          <template #description>
+            <p class="m-0 text-sm leading-relaxed">
+              После сохранения заявка перейдёт в статус «Подбираем товары»: мы заново проверим новый состав и сформируем предложение. Сумма станет предварительной; счёт по новому предложению появится после его готовности.
+            </p>
+          </template>
+        </UAlert>
 
         <UAlert
           v-if="errorMessage"
           color="error"
-          variant="subtle"
           icon="i-lucide-circle-alert"
           title="Не удалось сохранить изменения"
           :description="errorMessage"
@@ -127,38 +130,48 @@ function reloadPage(): void {
           </template>
         </UAlert>
 
-        <div class="edit-drawer__list" role="group" aria-label="Позиции, доступные для изменения">
+        <div class="grid gap-2.5" role="group" aria-label="Позиции, доступные для изменения">
           <article
             v-for="row in draft"
             :key="row.position"
-            class="draft-row"
-            :class="{ 'draft-row--removed': !row.included }"
+            class="grid gap-3 rounded-2xl border p-3.5 max-sm:p-3"
+            :class="row.included ? 'border-default bg-default' : 'border-dashed border-accented bg-muted/30'"
+            data-testid="draft-row"
+            :data-status="row.included ? 'included' : 'removed'"
           >
-            <div class="draft-row__main">
-              <span class="draft-row__pos mono" aria-hidden="true">{{ String(row.position).padStart(2, "0") }}</span>
-              <div class="draft-row__info">
-                <p class="draft-row__name">{{ row.supplierName }}</p>
-                <p class="draft-row__meta">
-                  <span v-if="row.supplierSku" class="mono">Артикул {{ row.supplierSku }}</span>
+            <div class="flex min-w-0 items-start gap-2.5">
+              <span class="pt-0.5 font-mono text-xs text-dimmed tabular-nums" aria-hidden="true">
+                {{ String(row.position).padStart(2, "0") }}
+              </span>
+              <div class="min-w-0">
+                <p class="m-0 text-sm leading-snug font-semibold wrap-anywhere text-highlighted">{{ row.supplierName }}</p>
+                <p class="mt-1 mb-0 flex flex-wrap gap-x-1 gap-y-0.5 text-xs leading-snug text-muted">
+                  <span v-if="row.supplierSku" class="font-mono text-xs">Артикул {{ row.supplierSku }}</span>
                   <span v-if="row.supplierSku" aria-hidden="true">·</span>
-                  <span><span class="money">{{ formatKopecks(row.unitPriceKopecks) }}</span> за {{ row.unit }}</span>
+                  <span><span class="tabular-nums">{{ formatKopecks(row.unitPriceKopecks) }}</span> за {{ row.unit }}</span>
                 </p>
               </div>
             </div>
 
-            <div v-if="row.included" class="draft-row__controls">
-              <div class="qty-stepper" role="group" :aria-label="`Количество: ${row.supplierName}`">
-                <button
-                  type="button"
-                  class="qty-button"
+            <div
+              v-if="row.included"
+              class="flex flex-wrap items-center justify-between gap-2.5 ps-6 max-sm:ps-0"
+            >
+              <div class="inline-flex items-center overflow-hidden rounded-xl border border-default bg-default" role="group" :aria-label="`Количество: ${row.supplierName}`">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  square
+                  icon="i-lucide-minus"
+                  class="h-8 w-8 rounded-none px-0 py-0"
                   :aria-label="`Уменьшить количество: ${row.supplierName}`"
                   :disabled="!Number.isFinite(row.quantity) || row.quantity <= 1"
                   @click="adjustQuantity(row, -1)"
-                >
-                  <UIcon name="i-lucide-minus" aria-hidden="true" />
-                </button>
-                <input
-                  class="qty-input"
+                />
+                <UInput
+                  class="w-11"
+                  :ui="{ base: 'h-8 rounded-none border-x border-default px-1 text-center text-sm tabular-nums ring-0' }"
                   type="number"
                   inputmode="numeric"
                   min="1"
@@ -166,54 +179,79 @@ function reloadPage(): void {
                   step="1"
                   :aria-label="`Количество позиции ${row.position}: ${row.supplierName}`"
                   :aria-invalid="Number.isFinite(row.quantity) && row.quantity >= 1 && row.quantity <= 999 ? undefined : true"
-                  :value="Number.isFinite(row.quantity) ? row.quantity : ''"
-                  @input="onQuantityInput(row, $event)"
-                >
-                <button
-                  type="button"
-                  class="qty-button"
+                  :model-value="quantityValue(row)"
+                  @update:model-value="onQuantityInput(row, $event)"
+                />
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  square
+                  icon="i-lucide-plus"
+                  class="h-8 w-8 rounded-none px-0 py-0"
                   :aria-label="`Увеличить количество: ${row.supplierName}`"
                   :disabled="!Number.isFinite(row.quantity) || row.quantity >= 999"
                   @click="adjustQuantity(row, 1)"
-                >
-                  <UIcon name="i-lucide-plus" aria-hidden="true" />
-                </button>
+                />
               </div>
-              <span class="draft-row__sum money">{{ formatKopecks(row.quantity * row.unitPriceKopecks) }}</span>
-              <button type="button" class="text-button" @click="row.included = false">Убрать</button>
+              <span class="ms-auto text-sm font-semibold tracking-tight whitespace-nowrap text-highlighted tabular-nums">
+                {{ formatKopecks(row.quantity * row.unitPriceKopecks) }}
+              </span>
+              <UButton
+                color="neutral"
+                variant="link"
+                size="sm"
+                label="Убрать"
+                @click="row.included = false"
+              />
             </div>
 
-            <div v-else class="draft-row__removed">
+            <div v-else class="flex items-center justify-between gap-3 ps-6 max-sm:ps-0">
               <UBadge color="neutral" variant="soft" size="sm" label="Исключена из заказа" />
-              <button type="button" class="text-button text-button--blue" @click="row.included = true">Вернуть</button>
+              <UButton
+                color="primary"
+                variant="link"
+                size="sm"
+                label="Вернуть"
+                @click="row.included = true"
+              />
             </div>
           </article>
         </div>
 
-        <p v-if="validationMessage" class="edit-drawer__validation" role="alert">
-          <UIcon name="i-lucide-circle-alert" aria-hidden="true" />
-          {{ validationMessage }}
-        </p>
-        <p class="edit-drawer__fine">
+        <UAlert
+          v-if="validationMessage"
+          color="error"
+          icon="i-lucide-circle-alert"
+          :description="validationMessage"
+          role="alert"
+        />
+        <p class="m-0 text-xs leading-relaxed text-dimmed">
           Доступны только уже оценённые позиции. Новые товары и позиции без цены изменить нельзя.
         </p>
       </div>
     </template>
 
     <template #footer>
-      <div class="edit-footer">
-        <div class="edit-footer__totals">
-          <span class="edit-footer__was">Было <span class="money">{{ formatKopecks(order.totalKopecks) }}</span></span>
-          <UIcon name="i-lucide-arrow-right" aria-hidden="true" />
-          <span>Станет <strong class="money">{{ formatKopecks(previewTotal ?? undefined) }}</strong></span>
+      <div class="grid w-full gap-2">
+        <div
+          class="flex flex-wrap items-center gap-2 text-sm text-muted"
+          data-testid="edit-footer-totals"
+        >
+          <span class="text-dimmed">Было <span class="tabular-nums">{{ formatKopecks(order.totalKopecks) }}</span></span>
+          <UIcon name="i-lucide-arrow-right" class="size-3.5 text-dimmed" aria-hidden="true" />
+          <span>Станет <strong class="text-lg font-bold tracking-tight text-highlighted tabular-nums">{{ formatKopecks(previewTotal ?? undefined) }}</strong></span>
         </div>
-        <p class="edit-footer__note">После сохранения заявка вернётся в подбор. Счёт появится после готовности нового предложения.</p>
-        <div class="edit-footer__actions">
+        <p class="m-0 text-xs text-dimmed">
+          После сохранения заявка вернётся в подбор. Счёт появится после готовности нового предложения.
+        </p>
+        <div class="mt-1 flex flex-wrap justify-end gap-2 max-sm:flex-col">
           <UButton
             color="neutral"
             variant="ghost"
             label="Отмена"
             :disabled="saving"
+            class="max-sm:w-full"
             @click="open = false"
           />
           <UButton
@@ -222,6 +260,7 @@ function reloadPage(): void {
             label="Сохранить изменения"
             :loading="saving"
             :disabled="!canSave"
+            class="max-sm:w-full"
             @click="saveDraft"
           />
         </div>
@@ -229,291 +268,3 @@ function reloadPage(): void {
     </template>
   </USlideover>
 </template>
-
-<style scoped>
-.edit-drawer {
-  display: grid;
-  gap: 16px;
-}
-
-.edit-drawer__note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 13px;
-  border: 1px solid #dceaff;
-  border-radius: 14px;
-  color: #365d8b;
-  background: var(--brand-softer);
-  font-size: 0.81rem;
-  line-height: 1.5;
-}
-
-.edit-drawer__note :deep(svg) {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: var(--brand-strong);
-}
-
-.edit-drawer__note p {
-  margin: 0;
-}
-
-.edit-drawer__list {
-  display: grid;
-  gap: 9px;
-}
-
-.draft-row {
-  display: grid;
-  gap: 11px;
-  padding: 13px 13px 13px 14px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: #fff;
-}
-
-.draft-row--removed {
-  border-style: dashed;
-  background: #fbfcfe;
-}
-
-.draft-row__main {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-}
-
-.draft-row__pos {
-  padding-top: 2px;
-  color: var(--text-faint);
-  font-size: 0.67rem;
-}
-
-.draft-row__info {
-  min-width: 0;
-}
-
-.draft-row__name {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 0.86rem;
-  font-weight: 610;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.draft-row__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 5px 0 0;
-  color: var(--text-muted);
-  font-size: 0.69rem;
-  line-height: 1.4;
-}
-
-.draft-row__meta .mono {
-  font-size: 0.65rem;
-}
-
-.draft-row__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-left: 25px;
-}
-
-.qty-stepper {
-  display: inline-flex;
-  align-items: center;
-  overflow: hidden;
-  border: 1px solid #ccdbea;
-  border-radius: 11px;
-  background: #fff;
-}
-
-.qty-button {
-  display: grid;
-  width: 33px;
-  height: 33px;
-  place-items: center;
-  border: 0;
-  color: var(--text-base);
-  background: #f7faff;
-  transition: background 120ms ease;
-}
-
-.qty-button:hover:not(:disabled) {
-  background: var(--brand-soft);
-}
-
-.qty-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.35;
-}
-
-.qty-button :deep(svg) {
-  width: 14px;
-  height: 14px;
-}
-
-.qty-input {
-  width: 45px;
-  height: 33px;
-  padding: 0 2px;
-  border: 0;
-  border-right: 1px solid var(--line-soft);
-  border-left: 1px solid var(--line-soft);
-  outline: none;
-  color: var(--text-strong);
-  background: #fff;
-  font: inherit;
-  font-size: 0.86rem;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  appearance: textfield;
-}
-
-.qty-input:focus-visible {
-  outline: 2px solid rgba(29, 122, 252, 0.5);
-  outline-offset: -2px;
-}
-
-.qty-input::-webkit-inner-spin-button,
-.qty-input::-webkit-outer-spin-button {
-  margin: 0;
-  appearance: none;
-}
-
-.draft-row__sum {
-  margin-left: auto;
-  color: var(--text-strong);
-  font-size: 0.9rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.text-button {
-  padding: 4px 2px;
-  border: 0;
-  color: var(--text-muted);
-  background: transparent;
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: rgba(93, 111, 136, 0.38);
-  text-underline-offset: 3px;
-}
-
-.text-button:hover {
-  color: var(--danger);
-}
-
-.text-button--blue {
-  color: var(--brand-strong);
-}
-
-.text-button--blue:hover {
-  color: var(--brand-strong);
-}
-
-.draft-row__removed {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-left: 25px;
-}
-
-.edit-drawer__validation {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  color: var(--danger);
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
-
-.edit-drawer__validation :deep(svg) {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  margin-top: 2px;
-}
-
-.edit-drawer__fine {
-  margin: 0;
-  color: var(--text-faint);
-  font-size: 0.72rem;
-  line-height: 1.5;
-}
-
-.edit-footer {
-  display: grid;
-  width: 100%;
-  gap: 8px;
-}
-
-.edit-footer__totals {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font-size: 0.86rem;
-}
-
-.edit-footer__totals :deep(svg) {
-  width: 14px;
-  height: 14px;
-  color: var(--text-faint);
-}
-
-.edit-footer__totals strong {
-  color: var(--text-strong);
-  font-size: 1.13rem;
-  font-weight: 680;
-  letter-spacing: -0.025em;
-}
-
-.edit-footer__was {
-  color: var(--text-faint);
-}
-
-.edit-footer__note {
-  margin: 0;
-  color: var(--text-faint);
-  font-size: 0.7rem;
-}
-
-.edit-footer__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-@media (max-width: 520px) {
-  .draft-row__controls,
-  .draft-row__removed {
-    padding-left: 0;
-  }
-
-  .edit-footer__actions {
-    align-items: stretch;
-  }
-
-  .edit-footer__actions > * {
-    flex: 1 1 100%;
-  }
-}
-</style>

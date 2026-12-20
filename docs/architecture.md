@@ -93,7 +93,8 @@ Caddy (prod)  ── /api/* ──►  FastAPI (api:8000)  ──►  SQLite /da
 - `app/components/order/*` — OrderProgress, OrderItems, OrderItemCard, OrderSummary, OrderEditDrawer, DemoPayModal. Старые OrderHero, StatusTimeline и PayerCard удалены.
 - `app/composables` — useDemoApiContext, useOrders, useOrder (правка, demoPay, confirmClarification), useProfile, useDemoReset.
 - `app/utils` — workflow (подписи, состояния, next-тексты, таймлайн, черновик), clarification (черновик, суммы, payload, группировка), orderFilters, date, money.
-- Тесты: backend 33, Vitest 24, Playwright 12 (включая мобильный 390 px).
+- Стилизация: общие темы Nuxt UI в `app/app.config.ts`, токены и база в `app/assets/css/main.css`, раскладка — Tailwind и `U*`-компоненты. Проектные решения и правило слоёв — в [ui-theme.md](ui-theme.md), переносимый skill — в `.agents/skills/nuxt-ui-theme/`.
+- Тесты: backend 33, Vitest 28 (24 доменных + 4 style guard), Playwright 12 (включая мобильный 390 px).
 
 ## Технические решения и ограничения
 

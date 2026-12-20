@@ -120,7 +120,7 @@ pnpm screenshots                       # обновить скриншоты в 
 pnpm build
 ```
 
-Покрыто: **33 backend-теста** (18 заявок и даты, варианты уточнений, атомарное подтверждение и счёт, доступность счёта, правка→sourcing, сброс сессии, изоляция), **24 unit-теста** фронтенда (сумма и готовность уточнения, счётчик обработанных товаров, фильтры, состояния, деньги, черновик), **12 E2E-сценариев** Playwright (новый экран заявки, очистка подписей, фильтры, оплата с предупреждением, уточнение с альтернативами, счёт, reset, мобильный 390 px).
+Покрыто: **33 backend-теста** (18 заявок и даты, варианты уточнений, атомарное подтверждение и счёт, доступность счёта, правка→sourcing, сброс сессии, изоляция), **28 unit-тестов** фронтенда (24 доменных: сумма и готовность уточнения, счётчик обработанных товаров, фильтры, состояния, деньги, черновик; плюс 4 проверки style guard), **12 E2E-сценариев** Playwright (новый экран заявки, очистка подписей, фильтры, оплата с предупреждением, уточнение с альтернативами, счёт, reset, мобильный 390 px).
 
 ## Публикация на VDS — `dev.lexiy.ru`
 
@@ -162,17 +162,21 @@ frontend/                   Nuxt-приложение и тесты
   app/components/order/     OrderProgress, OrderItems, OrderItemCard, OrderSummary, редактор, модалка оплаты
   app/composables/          useOrders, useOrder, useProfile, useDemoApiContext, useDemoReset
   app/utils/                workflow, clarification, orderFilters, date, money
-  app/assets/css/main.css   дизайн-токены и базовая типографика
+  app/app.config.ts         общая тема Nuxt UI: цвета и правила компонентов
+  app/assets/css/main.css   @theme, шрифты, --ui-container и минимальная база
   server/middleware/        cookie демо-сессии
   public/images/products/   локальные WebP-иллюстрации
   tests/                    Vitest + Playwright
   scripts/                  capture-screenshots.mjs
 deploy/Caddyfile            HTTPS и reverse proxy
-docs/                       statuses.md, architecture.md, screenshots/
+docs/                       statuses.md, architecture.md, ui-theme.md, screenshots/
+.agents/skills/nuxt-ui-theme/  переносимый skill по теме Nuxt UI и Tailwind
 compose.yaml                локальная разработка (api + web)
 compose.prod.yaml           production (api + web + caddy)
 .env.example                пример production-переменных
 ```
+
+Слои стилей и правила для Nuxt UI описаны в [docs/ui-theme.md](docs/ui-theme.md), а переносимый алгоритм — в [.agents/skills/nuxt-ui-theme/SKILL.md](.agents/skills/nuxt-ui-theme/SKILL.md).
 
 ## Ограничения прототипа
 
@@ -188,7 +192,7 @@ compose.prod.yaml           production (api + web + caddy)
 
 ## Инструменты, плагины и скиллы
 
-- **Скиллы:** `nuxt-ui`, `frontend-design`, `web-design-guidelines`.
+- **Скиллы:** `nuxt-ui-theme` (проектный, лежит в `.agents/skills/`; переносится одной папкой), `nuxt-ui`, `frontend-design`, `web-design-guidelines`.
 - **MCP и браузер:** `nuxt`/`nuxtui` — сверка API по документации; встроенный браузер и Playwright — визуальная проверка сценариев.
 - **Nuxt-экосистема:** `@nuxt/ui`, `@nuxt/image`, `@nuxt/eslint`, `@iconify-json/lucide`, `@fontsource-variable/onest`, `@fontsource-variable/jetbrains-mono`; тесты — Vitest и Playwright.
 - **Backend:** FastAPI, SQLAlchemy, `pydantic-settings`, ReportLab, pytest, httpx, pypdf, Ruff.

@@ -26,22 +26,22 @@ const RECENT_STATES = [
 
 async function gotoList(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=orders-page][data-hydrated="true"]')).toBeVisible();
 }
 
 async function gotoDetail(page: Page, number = "853933"): Promise<void> {
   await page.goto("/orders/" + number);
-  await expect(page.locator('.order-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=order-page][data-hydrated="true"]')).toBeVisible();
 }
 
 function currentStatus(page: Page) {
-  return page.locator('.timeline__step[aria-current="step"] .timeline__label');
+  return page.locator('[data-testid=timeline-step][aria-current="step"] [data-testid=timeline-label]');
 }
 
 function card(page: Page, number: string) {
   return page
-    .locator(".order-card")
-    .filter({ has: page.locator(".order-card__number", { hasText: number }) });
+    .locator("[data-testid=order-card]")
+    .filter({ has: page.locator('[data-testid=order-card-number]', { hasText: number }) });
 }
 
 async function openStatusPopover(page: Page): Promise<void> {
@@ -54,20 +54,20 @@ test("orders landing: eight states, five photos and animated status glyphs", asy
   await gotoList(page);
 
   await expect(page.locator("h1")).toHaveText("Заказы");
-  await expect(page.locator(".order-card")).toHaveCount(8);
-  await expect(page.locator(".order-filters__summary")).toContainText("Показано 8 из 18");
-  await expect(page.locator(".order-card").first()).toContainText("№ 853933");
-  await expect(page.locator(".orders-heading .eyebrow")).toHaveCount(0);
-  await expect(page.locator(".orders-heading")).not.toContainText("Кабинет покупателя");
-  await expect(page.locator(".orders-heading")).not.toContainText("Следите за подбором товаров");
+  await expect(page.locator("[data-testid=order-card]")).toHaveCount(8);
+  await expect(page.locator("[data-testid=filters-summary]")).toContainText("Показано 8 из 18");
+  await expect(page.locator("[data-testid=order-card]").first()).toContainText("№ 853933");
+  await expect(page.locator("h1 .eyebrow")).toHaveCount(0);
+  await expect(page.locator("h1")).not.toContainText("Кабинет покупателя");
+  await expect(page.locator("h1")).not.toContainText("Следите за подбором товаров");
 
   const states = await page
-    .locator(".order-card .status-badge")
+    .locator("[data-testid=order-card] [data-testid=status-badge]")
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-state")).sort());
   expect(states).toEqual(RECENT_STATES);
 
-  for (const node of await page.locator(".order-card").all()) {
-    await expect(node.locator(".order-card__thumb img")).toHaveCount(5);
+  for (const node of await page.locator("[data-testid=order-card]").all()) {
+    await expect(node.locator("[data-testid=order-card-thumb] img")).toHaveCount(5);
   }
 
   await expect(page.locator('[data-status-animation="sourcing"]')).toHaveCount(1);
@@ -81,21 +81,21 @@ test("orders landing: eight states, five photos and animated status glyphs", asy
   expect(sourcingAnimation).not.toBe("none");
   expect(shippedAnimation).not.toBe("none");
 
-  await expect(page.locator(".site-header nav")).toHaveCount(0);
+  await expect(page.locator("header nav")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Демо-состояния" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Состав заявки" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link")).toHaveCount(2);
 
-  await expect(card(page, "853932").locator(".order-card__count")).toHaveText("9/10 товаров обработано");
-  await expect(card(page, "853931").locator(".order-card__count")).toHaveText("9/10 товаров обработано");
-  await expect(card(page, "853928").locator(".order-card__count")).toHaveText("9 товаров обработано");
-  await expect(card(page, "853929").locator(".order-card__count")).toHaveText("7/10 товаров обработано");
+  await expect(card(page, "853932").locator("[data-testid=order-card-count]")).toHaveText("9/10 товаров обработано");
+  await expect(card(page, "853931").locator("[data-testid=order-card-count]")).toHaveText("9/10 товаров обработано");
+  await expect(card(page, "853928").locator("[data-testid=order-card-count]")).toHaveText("9 товаров обработано");
+  await expect(card(page, "853929").locator("[data-testid=order-card-count]")).toHaveText("7/10 товаров обработано");
 });
 
 test("filters: status popover, periods, hidden cancelled and URL restoration", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await gotoList(page);
-  const cards = page.locator(".order-card");
+  const cards = page.locator("[data-testid=order-card]");
   const previousYear = String(new Date().getFullYear() - 1);
 
   await openStatusPopover(page);
@@ -106,14 +106,14 @@ test("filters: status popover, periods, hidden cancelled and URL restoration", a
   await expect(page.getByTestId("status-filter-button")).toContainText("Статус: Отгружено");
   await expect(page).toHaveURL(/status=shipped/);
 
-  await page.locator(".order-filters__reset").click();
+  await page.getByRole("button", { name: "Сбросить фильтры" }).click();
   await expect(cards).toHaveCount(8);
   await openStatusPopover(page);
   await page.getByRole("checkbox", { name: /Подбираем товары/ }).click();
   await page.getByRole("checkbox", { name: /Отгружено/ }).click();
   await page.getByRole("button", { name: "Готово", exact: true }).click();
   await expect(cards).toHaveCount(2);
-  await page.locator(".order-filters__reset").click();
+  await page.getByRole("button", { name: "Сбросить фильтры" }).click();
 
   await page.getByRole("button", { name: previousYear, exact: true }).click();
   await expect(cards).toHaveCount(4);
@@ -123,22 +123,22 @@ test("filters: status popover, periods, hidden cancelled and URL restoration", a
   await hideSwitch.click();
   await expect(cards).toHaveCount(3);
 
-  await cards.first().locator(".order-card__link").click();
+  await cards.first().getByRole("link").click();
   await expect(page).toHaveURL(/\/orders\//);
   await page.goBack();
-  await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=orders-page][data-hydrated="true"]')).toBeVisible();
   await expect(page.getByRole("button", { name: previousYear, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(cards).toHaveCount(3);
 
-  await page.locator(".order-filters__reset").click();
+  await page.getByRole("button", { name: "Сбросить фильтры" }).click();
   await openStatusPopover(page);
   await page.getByRole("checkbox", { name: /Отменено/ }).click();
   await page.getByRole("button", { name: "Готово", exact: true }).click();
   await expect(cards).toHaveCount(1);
   await page.getByRole("switch", { name: "Скрыть отменённые" }).click();
   await expect(cards).toHaveCount(0);
-  await expect(page.locator(".empty-state")).toContainText("По выбранным фильтрам заявок нет");
-  await page.locator(".empty-state").getByRole("button", { name: "Сбросить фильтры" }).click();
+  await expect(page.locator("[data-testid=filter-empty-state]")).toContainText("По выбранным фильтрам заявок нет");
+  await page.locator("[data-testid=filter-empty-state]").getByRole("button", { name: "Сбросить фильтры" }).click();
   await expect(cards).toHaveCount(8);
 });
 
@@ -147,7 +147,7 @@ test("header user button, sidebar and invoices navigation", async ({ page, conso
   await gotoList(page);
   const sideNav = page.getByRole("navigation", { name: "Разделы кабинета" });
   await expect(sideNav.getByRole("link", { name: "Заказы" })).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".site-header nav")).toHaveCount(0);
+  await expect(page.locator("header nav")).toHaveCount(0);
 
   const userButton = page.getByRole("button", { name: /Текущий пользователь: ООО Учебный покупатель/ });
   await expect(userButton).toBeVisible();
@@ -159,7 +159,7 @@ test("header user button, sidebar and invoices navigation", async ({ page, conso
   await expect(page.getByText("buyer@example.com", { exact: true })).toHaveCount(0);
 
   await sideNav.getByRole("link", { name: "Счета" }).click();
-  await expect(page.locator('.invoices-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=invoices-page][data-hydrated="true"]')).toBeVisible();
   await expect(page.getByRole("heading", { name: "Счета", level: 1 })).toBeVisible();
   await expect(sideNav.getByRole("link", { name: "Счета" })).toHaveAttribute("aria-current", "page");
 });
@@ -169,7 +169,7 @@ test("order card opens the detail and the back link returns to the list", async 
   await gotoList(page);
   await page.getByRole("link", { name: /Открыть заявку № 853933/ }).click();
   await expect(page).toHaveURL(/\/orders\/853933$/);
-  await expect(page.locator('.order-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=order-page][data-hydrated="true"]')).toBeVisible();
   await expect(currentStatus(page)).toHaveText("Подбираем товары");
   await expect(page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link", { name: "Заказы" })).toHaveAttribute(
     "aria-current",
@@ -177,7 +177,7 @@ test("order card opens the detail and the back link returns to the list", async 
   );
 
   await page.getByRole("link", { name: "Все заказы" }).click();
-  await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=orders-page][data-hydrated="true"]')).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -186,65 +186,65 @@ test("offer detail: cleaned header, merged progress card, compact requisites and
   await gotoDetail(page, "853932");
 
   await expect(page.locator(".order-hero, .payer-card, #status-title")).toHaveCount(0);
-  await expect(page.locator(".page-heading .eyebrow")).toHaveCount(0);
+  await expect(page.locator("h1 .eyebrow")).toHaveCount(0);
   await expect(page.getByText("Учебные данные", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Здесь видно, что уже сделано, что происходит сейчас и что будет дальше.", { exact: true })).toHaveCount(0);
 
-  const requisites = page.locator(".page-heading .requisites");
+  const requisites = page.locator("[data-testid=requisites]");
   await expect(requisites).toContainText("ООО Учебный покупатель");
   await expect(requisites).toContainText("0000000000");
   await expect(requisites).toContainText("buyer@example.com");
   await expect(requisites).toContainText("Учебный адрес, дом 0");
 
-  await expect(page.locator(".order-progress")).toBeVisible();
+  await expect(page.locator("[data-testid=order-progress]")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ход обработки", level: 2 })).toBeVisible();
-  await expect(page.locator(".order-progress")).not.toContainText("Как проходит заявка");
-  await expect(page.locator(".order-progress")).not.toContainText("Оплата учитывается отдельно");
+  await expect(page.locator("[data-testid=order-progress]")).not.toContainText("Как проходит заявка");
+  await expect(page.locator("[data-testid=order-progress]")).not.toContainText("Оплата учитывается отдельно");
   await expect(page.locator(".timeline__now")).toHaveCount(0);
   await expect(currentStatus(page)).toHaveText("Предложение готово");
-  await expect(page.locator(".progress-metric__value")).toContainText("9");
-  await expect(page.locator(".progress-metric__value")).toContainText("10");
-  await expect(page.locator(".progress-metric__label")).toHaveText("позиций обработано");
-  await expect(page.locator(".order-progress")).not.toContainText("Подбор");
-  await expect(page.locator(".next-step__icon")).toHaveAttribute("data-state", "offer_ready");
-  await expect(page.locator(".order-progress__title")).toHaveText("Ход обработки");
+  await expect(page.locator("[data-testid=progress-value]")).toContainText("9");
+  await expect(page.locator("[data-testid=progress-value]")).toContainText("10");
+  await expect(page.locator("[data-testid=progress-label]")).toHaveText("позиций обработано");
+  await expect(page.locator("[data-testid=order-progress]")).not.toContainText("Подбор");
+  await expect(page.locator("[data-testid=next-step-icon]")).toHaveAttribute("data-state", "offer_ready");
+  await expect(page.locator("#process-title")).toHaveText("Ход обработки");
 
-  await expect(page.locator(".summary-title")).toHaveText("Сумма заявки");
-  await expect(page.locator(".summary-card h2")).toHaveCount(1);
+  await expect(page.locator("#summary-title")).toHaveText("Сумма заявки");
+  await expect(page.locator("[data-testid=summary-card] h2")).toHaveCount(1);
   await expect(page.locator(".summary-count")).toHaveCount(0);
-  await expect(page.locator(".summary-card")).not.toContainText("9 из 10");
-  await expect(page.locator(".summary-card")).not.toContainText("Учебный документ");
-  await expect(page.locator(".payment-panel")).toHaveCount(0);
+  await expect(page.locator("[data-testid=summary-card]")).not.toContainText("9 из 10");
+  await expect(page.locator("[data-testid=summary-card]")).not.toContainText("Учебный документ");
+  await expect(page.locator("[data-testid=payment-panel]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Оплатить", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Оплатить счёт/ })).toHaveCount(0);
-  await expect(page.locator("a.download-link")).toHaveCount(1);
-  await expect(page.locator(".order-item__index")).toHaveCount(0);
-  const firstItem = page.locator(".order-item").first();
-  await expect(firstItem.locator(".order-item__thumb")).toBeVisible();
-  await expect(firstItem.locator(".item-request__qty")).toHaveText("8 шт.");
-  await expect(firstItem.locator(".item-request__topline .order-item__status")).toContainText("Подобрано");
+  await expect(page.locator("[data-testid=download-link]")).toHaveCount(1);
+  await expect(page.locator("[data-testid=item-index]")).toHaveCount(0);
+  const firstItem = page.locator("[data-testid=order-item]").first();
+  await expect(firstItem.locator("[data-testid=item-thumb]")).toBeVisible();
+  await expect(firstItem.locator("[data-testid=item-qty]")).toHaveText("8 шт.");
+  await expect(firstItem.locator("[data-testid=item-request-topline] [data-testid=item-status]")).toContainText("Подобрано");
   const itemBox = await firstItem.boundingBox();
-  const badgeBox = await firstItem.locator(".order-item__status").boundingBox();
-  const qtyBox = await firstItem.locator(".item-request__qty").boundingBox();
-  const nameBox = await firstItem.locator(".item-request__name-row .item-name").boundingBox();
+  const badgeBox = await firstItem.locator("[data-testid=item-status]").boundingBox();
+  const qtyBox = await firstItem.locator("[data-testid=item-qty]").boundingBox();
+  const nameBox = await firstItem.locator("[data-testid=item-request-name-row] [data-testid=item-name]").boundingBox();
   expect(itemBox && badgeBox && qtyBox && nameBox).toBeTruthy();
   expect(Math.abs((badgeBox!.x + badgeBox!.width) - (itemBox!.x + itemBox!.width))).toBeLessThan(40);
   expect(badgeBox!.y - itemBox!.y).toBeLessThan(45);
   expect(qtyBox!.x).toBeGreaterThan(itemBox!.x + itemBox!.width / 2);
   expect(qtyBox!.y - nameBox!.y).toBeGreaterThanOrEqual(-2);
   expect(qtyBox!.y - nameBox!.y).toBeLessThan(12);
-  await expect(firstItem.locator(".item-offer__unit-price")).toContainText("2 038 ₽ / шт.");
+  await expect(firstItem.locator("[data-testid=item-unit-price]")).toContainText("2 038 ₽ / шт.");
 
-  const excludedLink = page.locator(".excluded-link");
+  const excludedLink = page.locator("[data-testid=excluded-link]");
   await expect(excludedLink).toContainText("1 не вошла в предложение");
   await excludedLink.click();
   await expect(page).toHaveURL(/#excluded-items$/);
   await expect(page.locator("#excluded-items")).toBeInViewport();
-  await expect(page.locator("#excluded-items .order-item")).toHaveCount(1);
+  await expect(page.locator("#excluded-items [data-testid=order-item]")).toHaveCount(1);
 
   await gotoDetail(page, "853933");
-  await expect(page.locator("a.download-link")).toHaveCount(0);
-  await expect(page.locator(".invoice-pending")).toContainText("Счёт появится");
+  await expect(page.locator("[data-testid=download-link]")).toHaveCount(0);
+  await expect(page.locator("[data-testid=invoice-pending]")).toContainText("Счёт появится");
   expect((await page.request.get("/api/orders/853933/invoice")).status()).toBe(404);
 });
 
@@ -257,27 +257,27 @@ test("saving an offer edit returns the order to sourcing and hides the invoice",
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("перейдёт в статус «Подбираем товары»");
-  await expect(page.locator(".draft-row")).toHaveCount(9);
+  await expect(page.locator("[data-testid=draft-row]")).toHaveCount(9);
   await expect(page.getByRole("button", { name: "Сохранить изменения" })).toBeDisabled();
 
-  await page.locator(".qty-input").first().fill("10");
-  await expect(page.locator(".edit-footer__totals")).toContainText("135 862 ₽");
+  await page.getByRole("spinbutton", { name: /^Количество позиции/ }).first().fill("10");
+  await expect(page.locator("[data-testid=edit-footer-totals]")).toContainText("135 862 ₽");
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
   await expect(dialog).toBeHidden();
 
   await expect(currentStatus(page)).toHaveText("Подбираем товары");
-  await expect(page.locator(".order-progress__revised")).toContainText("редакция 1");
-  await expect(page.locator(".summary-amount")).toHaveText("135 862 ₽");
-  await expect(page.locator(".estimate-note")).toContainText("Сумма предварительная");
-  await expect(page.locator("a.download-link")).toHaveCount(0);
-  await expect(page.locator(".invoice-pending")).toContainText("Счёт появится");
+  await expect(page.locator("[data-testid=progress-revision]")).toContainText("редакция 1");
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("135 862 ₽");
+  await expect(page.locator("[data-testid=estimate-note]")).toContainText("Сумма предварительная");
+  await expect(page.locator("[data-testid=download-link]")).toHaveCount(0);
+  await expect(page.locator("[data-testid=invoice-pending]")).toContainText("Счёт появится");
   await expect(page.getByRole("button", { name: "Редактировать" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Оплатить" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Все заказы" }).click();
-  await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=orders-page][data-hydrated="true"]')).toBeVisible();
   const editedCard = card(page, "853932");
-  await expect(editedCard.locator(".status-badge")).toContainText("Подбираем товары");
+  await expect(editedCard.locator("[data-testid=status-badge]")).toContainText("Подбираем товары");
   await expect(editedCard).toContainText("135 862 ₽");
   await expect(editedCard).not.toContainText("Предложение готово");
 });
@@ -288,29 +288,29 @@ test("removing a line before saving moves it to excluded and returns to sourcing
   await page.getByRole("button", { name: "Редактировать" }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
 
-  const firstRow = page.locator(".draft-row").first();
+  const firstRow = page.locator("[data-testid=draft-row]").first();
   await firstRow.getByRole("button", { name: "Убрать" }).click();
   await expect(firstRow).toContainText("Исключена из заказа");
-  await expect(page.locator(".edit-footer__totals")).toContainText("115 482 ₽");
+  await expect(page.locator("[data-testid=edit-footer-totals]")).toContainText("115 482 ₽");
   await firstRow.getByRole("button", { name: "Вернуть" }).click();
-  await expect(page.locator(".edit-footer__totals")).toContainText("131 786 ₽");
+  await expect(page.locator("[data-testid=edit-footer-totals]")).toContainText("131 786 ₽");
   await expect(page.getByRole("button", { name: "Сохранить изменения" })).toBeDisabled();
 
   await firstRow.getByRole("button", { name: "Убрать" }).click();
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
   await expect(currentStatus(page)).toHaveText("Подбираем товары");
-  await expect(page.locator(".summary-amount")).toHaveText("115 482 ₽");
-  await expect(page.locator(".excluded-link")).toContainText("1 исключена вами");
-  const removed = page.locator('#excluded-items .order-item[data-status="removed"]');
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("115 482 ₽");
+  await expect(page.locator("[data-testid=excluded-link]")).toContainText("1 исключена вами");
+  const removed = page.locator('#excluded-items [data-testid=order-item][data-status="removed"]');
   await expect(removed).toHaveCount(1);
   await expect(removed).toContainText("Исключено вами");
-  await expect(removed.locator(".line-total")).toHaveText("—");
+  await expect(removed.locator('[data-testid="item-line-total"]')).toHaveText("—");
 });
 
 test("payment: renamed button, red warning about excluded items, then payment panel appears", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await gotoDetail(page, "853932");
-  await expect(page.locator(".payment-panel")).toHaveCount(0);
+  await expect(page.locator("[data-testid=payment-panel]")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Оплатить", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -320,11 +320,11 @@ test("payment: renamed button, red warning about excluded items, then payment pa
   await expect(dialog).not.toContainText("деньги не списываются");
   await expect(dialog).not.toContainText("учебном прототипе");
   await expect(dialog).not.toContainText("Статус оплаты станет");
-  const warning = dialog.locator(".pay-excluded");
+  const warning = dialog.locator("[data-testid=pay-excluded]");
   await expect(warning).toBeVisible();
   await expect(warning).not.toContainText("Некоторые товары не вошли в счёт");
   await expect(warning).toContainText("Тройник DN160/110 45°");
-  await expect(warning.locator(".pay-excluded__thumb img")).toHaveCount(1);
+  await expect(warning.locator("img")).toHaveCount(1);
   const warningStyle = await warning.evaluate((element) => {
     const style = getComputedStyle(element);
     return { width: style.borderTopWidth, style: style.borderTopStyle };
@@ -336,58 +336,58 @@ test("payment: renamed button, red warning about excluded items, then payment pa
   await page.getByRole("button", { name: "Подтвердить оплату", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(currentStatus(page)).toHaveText("Заказ в работе");
-  await expect(page.locator(".payment-panel")).toContainText("Оплачено");
+  await expect(page.locator("[data-testid=payment-panel]")).toContainText("Оплачено");
   await expect(page.getByRole("button", { name: "Редактировать" })).toHaveCount(0);
-  await expect(page.locator(".summary-amount")).toHaveText("131 786 ₽");
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("131 786 ₽");
 });
 
 test("clarification: disabled confirm with tooltip, live totals, delete variant and transition to offer", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await gotoDetail(page, "853929");
   await expect(currentStatus(page)).toHaveText("Нужно уточнение");
-  await expect(page.locator(".order-progress")).toHaveAttribute("data-tone", "warning");
-  await expect(page.locator(".next-step")).toContainText("Уточните 2 позиции");
-  await expect(page.locator(".next-step")).toContainText("Отвод DN110 45°");
-  await expect(page.locator(".next-step")).toContainText("Отвод DN110 87°");
-  await expect(page.locator(".clarification-questions li")).toHaveCount(2);
-  await expect(page.locator(".summary-amount")).toHaveText("122 316 ₽");
-  await expect(page.locator("a.download-link")).toHaveCount(0);
+  await expect(page.locator("[data-testid=order-progress]")).toHaveAttribute("data-tone", "warning");
+  await expect(page.locator("[data-testid=next-step]")).toContainText("Уточните 2 позиции");
+  await expect(page.locator("[data-testid=next-step]")).toContainText("Отвод DN110 45°");
+  await expect(page.locator("[data-testid=next-step]")).toContainText("Отвод DN110 87°");
+  await expect(page.locator("[data-testid=clarification-questions] li")).toHaveCount(2);
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("122 316 ₽");
+  await expect(page.locator("[data-testid=download-link]")).toHaveCount(0);
 
-  const attentionItems = page.locator(".items-group--attention .order-item");
+  const attentionItems = page.locator('[data-testid=order-item][data-status="clarification"]');
   await expect(attentionItems).toHaveCount(2);
-  await expect(page.locator(".order-item").first()).toHaveAttribute("data-status", "clarification");
-  await expect(attentionItems.first().locator(".clarification-option")).toHaveCount(4);
-  await expect(attentionItems.first().locator(".clarification-option").first()).toContainText("/ шт.");
-  await expect(attentionItems.first().locator(".clarification-option").first()).toContainText("за 12 шт.");
-  await expect(page.locator('.order-item[data-status="matched"]')).toHaveCount(7);
+  await expect(page.locator("[data-testid=order-item]").first()).toHaveAttribute("data-status", "clarification");
+  await expect(attentionItems.first().locator('[data-testid=clarification-option], [data-testid=clarification-remove]')).toHaveCount(4);
+  await expect(attentionItems.first().locator("[data-testid=clarification-option]").first()).toContainText("/ шт.");
+  await expect(attentionItems.first().locator("[data-testid=clarification-option]").first()).toContainText("за 12 шт.");
+  await expect(page.locator('[data-testid=order-item][data-status="matched"]')).toHaveCount(7);
 
   const confirmButton = page.getByRole("button", { name: "Подтвердить", exact: true });
   await expect(confirmButton).toBeDisabled();
-  await page.locator(".confirm-trigger").hover();
+  await page.locator("[data-testid=confirm-trigger]").hover();
   await expect(page.getByRole("tooltip")).toContainText("оставшихся позиций: 2");
 
   const first = attentionItems.nth(0);
   const second = attentionItems.nth(1);
-  await first.locator(".clarification-option").nth(1).click();
-  await expect(page.locator(".summary-amount")).toHaveText("127 092 ₽");
+  await first.locator("[data-testid=clarification-option]").nth(1).click();
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("127 092 ₽");
   await expect(confirmButton).toBeDisabled();
 
-  await second.locator(".clarification-option").nth(0).click();
-  await expect(page.locator(".summary-amount")).toHaveText("131 642 ₽");
+  await second.locator("[data-testid=clarification-option]").nth(0).click();
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("131 642 ₽");
   await expect(confirmButton).toBeEnabled();
 
-  await first.locator(".clarification-option--remove").click();
-  await expect(page.locator(".summary-amount")).toHaveText("126 866 ₽");
+  await first.locator("[data-testid=clarification-remove]").click();
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("126 866 ₽");
   await expect(confirmButton).toBeEnabled();
-  await expect(first.locator(".clarification-option--remove")).toHaveClass(/is-selected/);
+  await expect(first.getByTestId("clarification-remove").getByRole("radio")).toBeChecked();
 
   await confirmButton.click();
   await expect(currentStatus(page)).toHaveText("Предложение готово");
   await expect(page.getByRole("button", { name: "Подтвердить", exact: true })).toHaveCount(0);
-  await expect(page.locator(".summary-amount")).toHaveText("126 866 ₽");
-  await expect(page.locator(".items-group--attention")).toHaveCount(0);
-  await expect(page.locator("#excluded-items .order-item[data-status='removed']")).toHaveCount(1);
-  await expect(page.locator("a.download-link")).toHaveCount(1);
+  await expect(page.locator("[data-testid=summary-amount]")).toHaveText("126 866 ₽");
+  await expect(page.locator("[data-testid=attention-group]")).toHaveCount(0);
+  await expect(page.locator("#excluded-items [data-testid=order-item][data-status='removed']")).toHaveCount(1);
+  await expect(page.locator("[data-testid=download-link]")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Оплатить", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Редактировать" })).toBeVisible();
 });
@@ -395,24 +395,24 @@ test("clarification: disabled confirm with tooltip, live totals, delete variant 
 test("invoices: only available invoices are listed and an offer PDF downloads", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await page.goto("/invoices");
-  await expect(page.locator('.invoices-page[data-hydrated="true"]')).toBeVisible();
-  await expect(page.locator(".invoice-table tbody tr")).toHaveCount(15);
-  await expect(page.locator(".invoices-heading .eyebrow")).toHaveCount(0);
-  await expect(page.locator(".invoices-heading__lead")).toHaveCount(0);
+  await expect(page.locator('[data-testid=invoices-page][data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator("table tbody tr")).toHaveCount(15);
+  await expect(page.locator("h1 .eyebrow")).toHaveCount(0);
+  await expect(page.locator("h1 .lead")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Актуальные счета" })).toHaveCount(0);
   await expect(page.getByText("Актуальные редакции счетов по вашим заявкам", { exact: false })).toHaveCount(0);
   await expect(page.getByText("Документы", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Старая редакция уступает место новой после изменения заказа.", { exact: true })).toHaveCount(0);
-  await expect(page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853933" })).toHaveCount(0);
-  await expect(page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853929" })).toHaveCount(0);
+  await expect(page.locator("table tbody tr").filter({ hasText: "DEMO-853933" })).toHaveCount(0);
+  await expect(page.locator("table tbody tr").filter({ hasText: "DEMO-853929" })).toHaveCount(0);
 
-  const row = page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853932" });
+  const row = page.locator("table tbody tr").filter({ hasText: "DEMO-853932" });
   await expect(row).toContainText("Первичный счёт");
   await expect(row).toContainText("№ 853932");
   await expect(row).toContainText("131 786 ₽");
   await expect(row).toContainText("Не оплачено");
 
-  const [download] = await Promise.all([page.waitForEvent("download"), row.locator(".invoice-download").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), row.getByRole("link", { name: /Скачать счёт/ }).click()]);
   expect(download.suggestedFilename()).toBe("invoice-DEMO-853932-r0.pdf");
   const path = await download.path();
   expect(path).toBeTruthy();
@@ -420,7 +420,7 @@ test("invoices: only available invoices are listed and an offer PDF downloads", 
 
   await row.getByRole("link", { name: "№ 853932", exact: true }).click();
   await expect(page).toHaveURL(/\/orders\/853932$/);
-  await expect(page.locator('.order-page[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-testid=order-page][data-hydrated="true"]')).toBeVisible();
   await expect(currentStatus(page)).toHaveText("Предложение готово");
 });
 
@@ -428,7 +428,7 @@ test("reset demo data from the user menu restores the original orders", async ({
   void consoleErrors;
   await gotoDetail(page, "853932");
   await page.getByRole("button", { name: "Редактировать" }).first().click();
-  await page.locator(".qty-input").first().fill("10");
+  await page.getByRole("spinbutton", { name: /^Количество позиции/ }).first().fill("10");
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
   await expect(currentStatus(page)).toHaveText("Подбираем товары");
 
@@ -440,11 +440,11 @@ test("reset demo data from the user menu restores the original orders", async ({
   await page.getByRole("button", { name: "Сбросить", exact: true }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('.orders-page[data-hydrated="true"]')).toBeVisible();
-  await expect(page.locator(".order-card")).toHaveCount(8);
+  await expect(page.locator('[data-testid=orders-page][data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator("[data-testid=order-card]")).toHaveCount(8);
   const restored = card(page, "853932");
-  await expect(restored.locator(".status-badge")).toContainText("Предложение готово");
-  await expect(restored.locator(".order-card__amount")).toHaveText("131 786 ₽");
+  await expect(restored.locator("[data-testid=status-badge]")).toContainText("Предложение готово");
+  await expect(restored.locator("[data-testid=order-card-amount]")).toHaveText("131 786 ₽");
   await expect(page.getByText("Демо-данные сброшены", { exact: true })).toBeVisible();
 });
 
@@ -454,25 +454,25 @@ test.describe("mobile 390px", () => {
   test("list, filter popover, bottom navigation, detail and edit sheet fit the phone", async ({ page, consoleErrors }) => {
     void consoleErrors;
     await gotoList(page);
-    await expect(page.locator(".order-card")).toHaveCount(8);
-    for (const node of await page.locator(".order-card").all()) {
-      await expect(node.locator(".order-card__thumb img")).toHaveCount(5);
+    await expect(page.locator("[data-testid=order-card]")).toHaveCount(8);
+    for (const node of await page.locator("[data-testid=order-card]").all()) {
+      await expect(node.locator("[data-testid=order-card-thumb] img")).toHaveCount(5);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(page.locator(".cabinet-sidebar")).toHaveCSS("position", "fixed");
+    await expect(page.locator("[data-testid=cabinet-sidebar]")).toHaveCSS("position", "fixed");
     await expect(page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link")).toHaveCount(2);
 
     await openStatusPopover(page);
     await page.keyboard.press("Escape");
 
     await gotoDetail(page, "853932");
-    await expect(page.locator(".order-progress")).toBeVisible();
-    await expect(page.locator(".requisites")).toBeVisible();
+    await expect(page.locator("[data-testid=order-progress]")).toBeVisible();
+    await expect(page.locator("[data-testid=requisites]")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("button", { name: "Редактировать" }).first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(page.locator(".draft-row")).toHaveCount(9);
+    await expect(page.locator("[data-testid=draft-row]")).toHaveCount(9);
     await expect
       .poll(async () => {
         const box = await dialog.boundingBox();

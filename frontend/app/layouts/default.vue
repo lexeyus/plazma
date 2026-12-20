@@ -1,114 +1,30 @@
 <template>
-  <div class="cabinet-shell">
-    <a class="skip-link" href="#main-content">Перейти к содержанию</a>
+  <div class="min-h-screen bg-muted pb-6 text-default">
+    <a
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-inverted"
+      href="#main-content"
+    >
+      Перейти к содержанию
+    </a>
     <AppHeader />
 
-    <div class="cabinet-container cabinet-frame">
+    <UContainer class="grid items-start gap-8 lg:grid-cols-[208px_minmax(0,1fr)]">
       <AppSidebar />
-      <div class="cabinet-body">
-        <main id="main-content" class="cabinet-main" tabindex="-1">
+      <div class="min-w-0 max-lg:pb-20">
+        <main id="main-content" class="min-w-0 pb-9 outline-none" tabindex="-1">
           <TrainingNotice />
           <slot />
         </main>
 
-        <footer class="site-footer">
-          <p>
+        <footer
+          class="flex items-start justify-between gap-5 border-t border-default pt-5 text-xs leading-relaxed text-dimmed max-sm:flex-col max-sm:gap-2"
+        >
+          <p class="m-0 max-w-3xl">
             Учебный прототип кабинета покупателя. Реквизиты, товары и документы вымышлены — не для реальных платежей.
           </p>
-          <a href="#main-content">Наверх ↑</a>
+          <a href="#main-content" class="shrink-0 font-semibold text-muted hover:text-primary">Наверх ↑</a>
         </footer>
       </div>
-    </div>
+    </UContainer>
   </div>
 </template>
-
-<style scoped>
-.cabinet-shell {
-  min-height: 100vh;
-  padding-bottom: 26px;
-}
-
-.skip-link {
-  position: fixed;
-  top: -80px;
-  left: 16px;
-  z-index: 100;
-  padding: 10px 14px;
-  border-radius: 10px;
-  color: #fff;
-  background: var(--brand-strong);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.skip-link:focus {
-  top: 12px;
-}
-
-.cabinet-frame {
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
-  align-items: start;
-  gap: 32px;
-}
-
-.cabinet-body {
-  min-width: 0;
-}
-
-.cabinet-main {
-  min-width: 0;
-  padding-bottom: 36px;
-}
-
-.cabinet-main:focus {
-  outline: none;
-}
-
-.site-footer {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  padding-top: 22px;
-  border-top: 1px solid var(--line);
-  color: var(--text-faint);
-  font-size: 0.73rem;
-  line-height: 1.5;
-}
-
-.site-footer p {
-  max-width: 760px;
-  margin: 0;
-}
-
-.site-footer a {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.site-footer a:hover {
-  color: var(--brand-strong);
-}
-
-@media (max-width: 900px) {
-  .cabinet-frame {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .cabinet-body {
-    padding-bottom: 78px;
-  }
-}
-
-@media (max-width: 640px) {
-  .site-footer {
-    flex-direction: column;
-    gap: 9px;
-  }
-}
-</style>

@@ -18,11 +18,11 @@ const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000
 const page = await desktop.newPage();
 
 await page.goto(baseURL + "/");
-await ready(page, '.orders-page[data-hydrated="true"]');
+await ready(page, '[data-testid=orders-page][data-hydrated="true"]');
 await page.screenshot({ path: outputDir + "desktop-orders.png" });
 
 await page.goto(baseURL + "/orders/853932");
-await ready(page, '.order-page[data-hydrated="true"]');
+await ready(page, '[data-testid=order-page][data-hydrated="true"]');
 await page.screenshot({ path: outputDir + "desktop-order.png" });
 
 await page.getByRole("button", { name: "Оплатить", exact: true }).click();
@@ -37,11 +37,11 @@ await page.getByRole("dialog").waitFor();
 await page.waitForTimeout(350);
 await page.screenshot({ path: outputDir + "desktop-edit.png" });
 
-await page.locator(".qty-input").first().fill("10");
+await page.getByRole("spinbutton", { name: /^Количество позиции/ }).first().fill("10");
 await page.getByRole("button", { name: "Сохранить изменения" }).click();
 await page.getByRole("dialog").waitFor({ state: "hidden" });
 await page.waitForFunction(() =>
-  Array.from(document.querySelectorAll('.timeline__step[aria-current="step"] .timeline__label')).some((node) =>
+  Array.from(document.querySelectorAll('[data-testid=timeline-step][aria-current="step"] [data-testid=timeline-label]')).some((node) =>
     node.textContent?.includes("Подбираем товары"),
   ),
 );
@@ -49,22 +49,22 @@ await page.waitForTimeout(5800);
 await page.screenshot({ path: outputDir + "desktop-after-edit.png" });
 
 await page.goto(baseURL + "/orders/853929");
-await ready(page, '.order-page[data-hydrated="true"]');
+await ready(page, '[data-testid=order-page][data-hydrated="true"]');
 await page.screenshot({ path: outputDir + "desktop-clarification.png" });
 
 await page.goto(baseURL + "/invoices");
-await ready(page, '.invoices-page[data-hydrated="true"]');
+await ready(page, '[data-testid=invoices-page][data-hydrated="true"]');
 await page.screenshot({ path: outputDir + "desktop-invoices.png" });
 await desktop.close();
 
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 const phone = await mobile.newPage();
 await phone.goto(baseURL + "/");
-await ready(phone, '.orders-page[data-hydrated="true"]');
+await ready(phone, '[data-testid=orders-page][data-hydrated="true"]');
 await phone.screenshot({ path: outputDir + "mobile-orders.png" });
 
 await phone.goto(baseURL + "/orders/853932");
-await ready(phone, '.order-page[data-hydrated="true"]');
+await ready(phone, '[data-testid=order-page][data-hydrated="true"]');
 await phone.getByRole("button", { name: "Редактировать" }).first().click();
 await phone.getByRole("dialog").waitFor();
 await phone.waitForTimeout(350);

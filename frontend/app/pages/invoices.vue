@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import type { TableColumn } from "@nuxt/ui";
 import type { OrderSummary } from "~/types/order";
 import { formatOrderDate } from "~/utils/date";
 import { formatKopecks, pluralizeRu } from "~/utils/money";
@@ -23,6 +24,19 @@ const invoices = computed<InvoiceRow[]>(() =>
     .sort((left, right) => new Date(right.invoice.createdAt).getTime() - new Date(left.invoice.createdAt).getTime()),
 );
 
+const columns: TableColumn<InvoiceRow>[] = [
+  { id: "invoice", header: "Счёт" },
+  { id: "order", header: "Заявка" },
+  { id: "date", header: "Дата" },
+  {
+    id: "amount",
+    header: "Сумма",
+    meta: { class: { th: "text-right", td: "text-right" } },
+  },
+  { id: "payment", header: "Оплата" },
+  { id: "download", header: "Скачать" },
+];
+
 useHead({
   title: "Счета — Кабинет покупателя",
   meta: [
@@ -35,445 +49,141 @@ useHead({
 </script>
 
 <template>
-  <div class="invoices-page" :data-hydrated="hydrated ? 'true' : 'false'">
-    <header class="invoices-heading rise-in">
-      <div class="invoices-heading__row">
-        <h1>Счета</h1>
-        <span v-if="invoices.length" class="invoices-heading__count">
+  <div class="min-w-0" data-testid="invoices-page" :data-hydrated="hydrated ? 'true' : 'false'">
+    <header class="pt-6 max-sm:pt-4">
+      <div class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+        <h1 class="m-0 text-4xl font-bold tracking-tight text-highlighted sm:text-5xl">Счета</h1>
+        <span v-if="invoices.length" class="text-xs font-medium whitespace-nowrap text-dimmed">
           {{ invoices.length }} {{ pluralizeRu(invoices.length, ["счёт", "счёта", "счетов"]) }}
         </span>
       </div>
     </header>
 
-    <section v-if="error" class="surface-card load-error" role="alert">
-      <div class="load-error__icon" aria-hidden="true"><UIcon name="i-lucide-cloud-off" /></div>
-      <h2>Не удалось загрузить счета</h2>
-      <p>Сервис не ответил. Проверьте соединение и попробуйте ещё раз — данные демо-сессии сохранятся.</p>
-      <UButton
-        color="primary"
-        icon="i-lucide-refresh-cw"
-        label="Повторить"
-        :loading="pending"
-        @click="refresh()"
-      />
-    </section>
+    <AppStatePanel
+      v-if="error"
+      role="alert"
+      icon="i-lucide-cloud-off"
+      title="Не удалось загрузить счета"
+      description="Сервис не ответил. Проверьте соединение и попробуйте ещё раз — данные демо-сессии сохранятся."
+    >
+      <template #actions>
+        <UButton
+          color="primary"
+          icon="i-lucide-refresh-cw"
+          label="Повторить"
+          :loading="pending"
+          @click="refresh()"
+        />
+      </template>
+    </AppStatePanel>
 
-    <section v-else-if="invoices.length" class="surface-card invoice-card" aria-label="Счета по заявкам">
-      <table class="invoice-table">
-        <caption class="visually-hidden">Список актуальных счетов по заявкам</caption>
-        <thead>
-          <tr>
-            <th scope="col">Счёт</th>
-            <th scope="col">Заявка</th>
-            <th scope="col">Дата</th>
-            <th scope="col" class="invoice-table__align-right">Сумма</th>
-            <th scope="col">Оплата</th>
-            <th scope="col"><span class="visually-hidden">Скачать</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in invoices" :key="row.order.number">
-            <td data-label="Счёт">
-              <span class="invoice-number mono">{{ row.invoice.number }}</span>
-              <span class="invoice-revision">{{ row.invoice.revision > 0 ? `Редакция ${row.invoice.revision}` : "Первичный счёт" }}</span>
-            </td>
-            <td data-label="Заявка">
-              <NuxtLink class="invoice-order-link" :to="`/orders/${encodeURIComponent(row.order.number)}`">
-                № {{ row.order.number }}
-              </NuxtLink>
-            </td>
-            <td data-label="Дата">
-              <time :datetime="row.invoice.createdAt">{{ formatOrderDate(row.invoice.createdAt) }}</time>
-            </td>
-            <td data-label="Сумма" class="invoice-table__align-right">
-              <span class="invoice-amount money">{{ formatKopecks(row.order.totalKopecks) }}</span>
-            </td>
-            <td data-label="Оплата">
+    <template v-else-if="invoices.length">
+      <UCard class="mt-6 hidden md:block" :ui="{ body: 'p-0 sm:p-0' }" aria-label="Счета по заявкам">
+        <UTable
+          :data="invoices"
+          :columns="columns"
+          caption="Список актуальных счетов по заявкам"
+        >
+          <template #invoice-cell="{ row }">
+            <div class="flex flex-col">
+              <span class="font-mono text-xs font-semibold whitespace-nowrap text-highlighted">{{ row.original.invoice.number }}</span>
+              <span class="mt-1 text-xs text-dimmed">
+                {{ row.original.invoice.revision > 0 ? `Редакция ${row.original.invoice.revision}` : "Первичный счёт" }}
+              </span>
+            </div>
+          </template>
+          <template #order-cell="{ row }">
+            <NuxtLink
+              class="font-semibold whitespace-nowrap text-primary hover:underline hover:underline-offset-4"
+              :to="`/orders/${encodeURIComponent(row.original.order.number)}`"
+            >
+              № {{ row.original.order.number }}
+            </NuxtLink>
+          </template>
+          <template #date-cell="{ row }">
+            <time class="text-muted whitespace-nowrap" :datetime="row.original.invoice.createdAt">
+              {{ formatOrderDate(row.original.invoice.createdAt) }}
+            </time>
+          </template>
+          <template #amount-cell="{ row }">
+            <span class="font-semibold whitespace-nowrap text-highlighted">{{ formatKopecks(row.original.order.totalKopecks) }}</span>
+          </template>
+          <template #payment-cell="{ row }">
+            <UBadge :color="PAYMENT_TONES[row.original.order.paymentStatus]" variant="soft" :label="PAYMENT_LABELS[row.original.order.paymentStatus]" />
+          </template>
+          <template #download-cell="{ row }">
+            <UButton
+              :href="row.original.invoice.downloadUrl"
+              download
+              color="primary"
+              variant="soft"
+              size="sm"
+              icon="i-lucide-file-down"
+              label="Скачать PDF"
+              :aria-label="`Скачать счёт ${row.original.invoice.number} по заявке № ${row.original.order.number}`"
+            />
+          </template>
+        </UTable>
+      </UCard>
+
+      <ul class="mt-4 grid gap-3 md:hidden" aria-label="Счета по заявкам">
+        <li v-for="row in invoices" :key="row.order.number">
+          <UCard :ui="{ body: 'p-4' }">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="m-0 font-mono text-sm font-semibold text-highlighted">{{ row.invoice.number }}</p>
+                <p class="mt-1 mb-0 text-xs text-dimmed">
+                  {{ row.invoice.revision > 0 ? `Редакция ${row.invoice.revision}` : "Первичный счёт" }}
+                </p>
+              </div>
               <UBadge :color="PAYMENT_TONES[row.order.paymentStatus]" variant="soft" :label="PAYMENT_LABELS[row.order.paymentStatus]" />
-            </td>
-            <td class="invoice-table__action">
-              <a
-                class="invoice-download"
-                :href="row.invoice.downloadUrl"
-                download
-                :aria-label="`Скачать счёт ${row.invoice.number} по заявке № ${row.order.number}`"
-              >
-                <UIcon name="i-lucide-file-down" aria-hidden="true" />
-                <span>Скачать PDF</span>
-              </a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+            </div>
+            <dl class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+              <dt class="text-dimmed">Заявка</dt>
+              <dd class="m-0 text-right">
+                <NuxtLink
+                  class="font-semibold text-primary hover:underline hover:underline-offset-4"
+                  :to="`/orders/${encodeURIComponent(row.order.number)}`"
+                >
+                  № {{ row.order.number }}
+                </NuxtLink>
+              </dd>
+              <dt class="text-dimmed">Дата</dt>
+              <dd class="m-0 text-right text-muted">
+                <time :datetime="row.invoice.createdAt">{{ formatOrderDate(row.invoice.createdAt) }}</time>
+              </dd>
+              <dt class="text-dimmed">Сумма</dt>
+              <dd class="m-0 text-right font-semibold text-highlighted">{{ formatKopecks(row.order.totalKopecks) }}</dd>
+            </dl>
+            <UButton
+              :href="row.invoice.downloadUrl"
+              download
+              block
+              color="primary"
+              variant="soft"
+              icon="i-lucide-file-down"
+              label="Скачать PDF"
+              class="mt-3"
+              :aria-label="`Скачать счёт ${row.invoice.number} по заявке № ${row.order.number}`"
+            />
+          </UCard>
+        </li>
+      </ul>
+    </template>
 
-    <section v-else-if="pending" class="loading-block" aria-live="polite">
-      <UIcon name="i-lucide-loader-circle" class="loading-block__spinner" aria-hidden="true" />
-      <span>Загружаем счета…</span>
-    </section>
+    <AppStatePanel
+      v-else-if="pending"
+      loading
+      icon="i-lucide-loader-circle"
+      title="Загружаем счета…"
+      aria-live="polite"
+    />
 
-    <section v-else class="surface-card empty-state">
-      <span class="empty-state__icon" aria-hidden="true"><UIcon name="i-lucide-receipt-text" /></span>
-      <h2>Счетов пока нет</h2>
-      <p>Счета появятся здесь, когда будут сформированы предложения по вашим заявкам.</p>
-    </section>
+    <AppStatePanel
+      v-else
+      icon="i-lucide-receipt-text"
+      title="Счетов пока нет"
+      description="Счета появятся здесь, когда будут сформированы предложения по вашим заявкам."
+    />
   </div>
 </template>
-
-<style scoped>
-.invoices-page {
-  min-width: 0;
-}
-
-.invoices-heading {
-  padding-top: 24px;
-}
-
-.invoices-heading__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 16px;
-  margin-top: 5px;
-}
-
-.invoices-heading h1 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: clamp(2.15rem, 4.8vw, 3.35rem);
-  font-weight: 680;
-  letter-spacing: -0.05em;
-  line-height: 1.05;
-}
-
-.invoices-heading__count {
-  color: var(--text-faint);
-  font-size: 0.78rem;
-  font-weight: 560;
-  white-space: nowrap;
-}
-
-.invoice-card {
-  margin-top: 24px;
-  padding: 22px 23px 8px;
-}
-
-.invoice-table {
-  width: 100%;
-  border-collapse: collapse;
-  color: var(--text-base);
-  font-size: 0.78rem;
-}
-
-.invoice-table th {
-  padding: 11px 10px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  color: var(--text-faint);
-  font-size: 0.65rem;
-  font-weight: 680;
-  letter-spacing: 0.075em;
-  text-align: left;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.invoice-table td {
-  padding: 14px 10px;
-  border-bottom: 1px solid var(--line-soft);
-  vertical-align: middle;
-}
-
-.invoice-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.invoice-table__align-right {
-  text-align: right !important;
-}
-
-.invoice-number {
-  display: block;
-  color: var(--text-strong);
-  font-size: 0.74rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.invoice-revision {
-  display: block;
-  margin-top: 4px;
-  color: var(--text-faint);
-  font-size: 0.68rem;
-}
-
-.invoice-order-link {
-  color: var(--brand-strong);
-  font-weight: 630;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.invoice-order-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.invoice-amount {
-  color: var(--text-strong);
-  font-size: 0.85rem;
-  font-weight: 660;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-.invoice-table time {
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.invoice-table__action {
-  width: 1%;
-  text-align: right;
-}
-
-.invoice-download {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 7px 11px;
-  border: 1px solid #cfe2ff;
-  border-radius: 10px;
-  color: var(--brand-strong);
-  background: var(--brand-softer);
-  font-size: 0.72rem;
-  font-weight: 640;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background 140ms ease, border-color 140ms ease;
-}
-
-.invoice-download:hover {
-  border-color: #a8c9ff;
-  background: var(--brand-soft);
-}
-
-.invoice-download :deep(svg) {
-  width: 15px;
-  height: 15px;
-}
-
-.load-error {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: 650px;
-  margin-top: 28px;
-  padding: 30px;
-}
-
-.load-error__icon {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 13px;
-  color: var(--brand-strong);
-  background: var(--brand-soft);
-}
-
-.load-error__icon :deep(svg) {
-  width: 22px;
-  height: 22px;
-}
-
-.load-error h2 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 1.46rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
-
-.load-error p {
-  margin: 0 0 7px;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.loading-block {
-  display: flex;
-  min-height: 32vh;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--text-muted);
-  font-size: 0.95rem;
-}
-
-.loading-block__spinner {
-  width: 20px;
-  height: 20px;
-  animation: spin 850ms linear infinite;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 9px;
-  margin-top: 24px;
-  padding: 31px;
-}
-
-.empty-state__icon {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 13px;
-  color: var(--brand-strong);
-  background: var(--brand-soft);
-}
-
-.empty-state__icon :deep(svg) {
-  width: 21px;
-  height: 21px;
-}
-
-.empty-state h2 {
-  margin: 3px 0 0;
-  color: var(--text-strong);
-  font-size: 1.26rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-
-.empty-state p {
-  max-width: 54ch;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.88rem;
-  line-height: 1.55;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (max-width: 820px) {
-  .invoice-card {
-    padding: 19px 16px 14px;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .invoice-table,
-  .invoice-table tbody,
-  .invoice-table tr,
-  .invoice-table td {
-    display: block;
-    width: 100%;
-  }
-
-  .invoice-table thead {
-    display: none;
-  }
-
-  .invoice-table tbody {
-    display: grid;
-    gap: 11px;
-    margin-top: 13px;
-  }
-
-  .invoice-table tr {
-    padding: 15px 15px 12px;
-    border: 1px solid var(--line);
-    border-radius: 17px;
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-  }
-
-  .invoice-table td,
-  .invoice-table tbody tr:last-child td {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 15px;
-    padding: 5px 0;
-    border: 0;
-    text-align: right;
-  }
-
-  .invoice-table td::before {
-    flex: 0 0 auto;
-    color: var(--text-faint);
-    font-size: 0.66rem;
-    font-weight: 600;
-    text-align: left;
-  }
-
-  .invoice-table td[data-label="Счёт"]::before { content: "Счёт"; }
-  .invoice-table td[data-label="Заявка"]::before { content: "Заявка"; }
-  .invoice-table td[data-label="Дата"]::before { content: "Дата"; }
-  .invoice-table td[data-label="Сумма"]::before { content: "Сумма"; }
-  .invoice-table td[data-label="Оплата"]::before { content: "Оплата"; }
-
-  .invoice-table td:first-child {
-    display: block;
-    padding-top: 0;
-    padding-bottom: 11px;
-    border-bottom: 1px solid var(--line-soft);
-    text-align: left;
-  }
-
-  .invoice-table td:first-child::before {
-    display: none;
-  }
-
-  .invoice-number {
-    font-size: 0.9rem;
-  }
-
-  .invoice-revision {
-    display: inline;
-    margin-left: 8px;
-  }
-
-  .invoice-table__action {
-    display: block !important;
-    width: 100% !important;
-    padding-top: 11px !important;
-    border-top: 1px solid var(--line-soft) !important;
-    text-align: left !important;
-  }
-
-  .invoice-download {
-    width: 100%;
-    min-height: 40px;
-  }
-}
-
-@media (max-width: 640px) {
-  .invoices-heading {
-    padding-top: 18px;
-  }
-
-}
-</style>

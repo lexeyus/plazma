@@ -14,29 +14,39 @@ const processedCount = computed(() => getProcessedCountLabel(props.order));
 </script>
 
 <template>
-  <article class="order-card" :data-state="state">
+  <UCard
+    data-testid="order-card"
+    :data-state="state"
+    :ui="{ body: 'flex flex-col gap-4 p-5 max-sm:gap-3.5 max-sm:p-4' }"
+    class="group relative min-w-0 transition duration-150 hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/30 focus-within:ring-primary/40 motion-reduce:hover:translate-y-0"
+  >
     <NuxtLink
-      class="order-card__link"
+      class="absolute inset-0 z-2 rounded-[inherit] outline-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary/50"
       :to="`/orders/${encodeURIComponent(order.number)}`"
       :aria-label="`Открыть заявку № ${order.number}, статус «${meta.label}»`"
-    >
-      <span class="visually-hidden">Открыть заявку № {{ order.number }}</span>
-    </NuxtLink>
+    />
 
-    <header class="order-card__header">
-      <div class="order-card__identity">
-        <p class="order-card__number">№ {{ order.number }}</p>
-        <time class="order-card__date" :datetime="order.createdAt">{{ formatOrderDate(order.createdAt) }}</time>
+    <header class="flex flex-wrap items-start justify-between gap-x-3.5 gap-y-2.5 pe-6">
+      <div class="min-w-0">
+        <p class="m-0 text-lg font-bold tracking-tight text-highlighted" data-testid="order-card-number">№ {{ order.number }}</p>
+        <time class="mt-1 block text-xs leading-snug text-dimmed" :datetime="order.createdAt">
+          {{ formatOrderDate(order.createdAt) }}
+        </time>
       </div>
       <OrderStatusBadge :order="order" />
     </header>
 
-    <div class="order-card__photos" role="group" :aria-label="`Фотографии пяти товаров заявки № ${order.number}`">
+    <div
+      class="grid w-full max-w-[344px] grid-cols-5 gap-1.5"
+      role="group"
+      :aria-label="`Фотографии пяти товаров заявки № ${order.number}`"
+    >
       <span
         v-for="item in preview"
         :key="item.position"
-        class="order-card__thumb"
-        :class="{ 'is-missing': failedImages.has(item.position) }"
+        class="grid aspect-square min-w-0 place-items-center overflow-hidden rounded-xl border border-default bg-elevated/50"
+        :class="failedImages.has(item.position) ? 'bg-muted' : ''"
+        data-testid="order-card-thumb"
       >
         <NuxtImg
           v-if="!failedImages.has(item.position)"
@@ -48,220 +58,30 @@ const processedCount = computed(() => getProcessedCountLabel(props.order));
           format="webp"
           fit="contain"
           loading="lazy"
+          class="size-full object-contain p-1.5 mix-blend-multiply"
           @error="failedImages.add(item.position)"
         />
-        <UIcon v-else name="i-lucide-package-open" aria-hidden="true" />
+        <UIcon v-else name="i-lucide-package-open" class="size-6 text-dimmed" aria-hidden="true" />
       </span>
     </div>
 
-    <footer class="order-card__footer">
-      <div class="order-card__total">
-        <span class="order-card__amount money">{{ formatKopecks(order.totalKopecks) }}</span>
-        <span v-if="!order.totalIsFinal" class="order-card__provisional">предварительно</span>
+    <footer class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+      <div class="flex flex-wrap items-baseline gap-2">
+        <span class="text-xl font-bold tracking-tight whitespace-nowrap text-highlighted" data-testid="order-card-amount">
+          {{ formatKopecks(order.totalKopecks) }}
+        </span>
+        <span v-if="!order.totalIsFinal" class="text-xs font-medium text-warning">предварительно</span>
       </div>
-      <span class="order-card__count"><strong>{{ processedCount }}</strong> товаров обработано</span>
+      <span class="inline-flex items-baseline gap-1 text-xs text-muted" data-testid="order-card-count">
+        <strong class="text-sm font-semibold tabular-nums text-default">{{ processedCount }}</strong>
+        товаров обработано
+      </span>
     </footer>
 
-    <UIcon class="order-card__arrow" name="i-lucide-arrow-up-right" aria-hidden="true" />
-  </article>
+    <UIcon
+      class="pointer-events-none absolute top-5 end-4 size-5 text-dimmed transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+      name="i-lucide-arrow-up-right"
+      aria-hidden="true"
+    />
+  </UCard>
 </template>
-
-<style scoped>
-.order-card {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 17px;
-  padding: 20px 21px 18px;
-  border: 1px solid var(--line);
-  border-radius: 23px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.order-card:hover {
-  border-color: #c5dbf8;
-  box-shadow: var(--shadow-lift);
-  transform: translateY(-2px);
-}
-
-.order-card:focus-within {
-  border-color: #a8c9ff;
-}
-
-.order-card[data-state="cancelled"] {
-  background: #fcfdff;
-}
-
-.order-card__link {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.order-card__link:focus-visible {
-  outline: 3px solid rgba(29, 122, 252, 0.45);
-  outline-offset: 3px;
-}
-
-.order-card__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px 14px;
-  padding-right: 22px;
-}
-
-.order-card__identity {
-  min-width: 0;
-}
-
-.order-card__number {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 1.08rem;
-  font-weight: 680;
-  letter-spacing: -0.025em;
-  line-height: 1.25;
-}
-
-.order-card__date {
-  display: block;
-  margin-top: 5px;
-  color: var(--text-faint);
-  font-size: 0.74rem;
-  line-height: 1.35;
-}
-
-.order-card__photos {
-  display: grid;
-  width: 100%;
-  max-width: 344px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.order-card__thumb {
-  display: grid;
-  min-width: 0;
-  aspect-ratio: 1;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid #e3edf9;
-  border-radius: 12px;
-  background: #f5f9fe;
-}
-
-.order-card__thumb :deep(img) {
-  width: 100%;
-  height: 100%;
-  padding: 5px;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-}
-
-.order-card__thumb :deep(svg) {
-  width: 24px;
-  height: 24px;
-  color: var(--text-faint);
-}
-
-.order-card__thumb.is-missing {
-  background: #f8fafc;
-}
-
-.order-card__footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 5px 15px;
-}
-
-.order-card__total {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 7px;
-}
-
-.order-card__amount {
-  color: var(--text-strong);
-  font-size: 1.22rem;
-  font-weight: 680;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
-}
-
-.order-card__provisional {
-  color: var(--warning);
-  font-size: 0.67rem;
-  font-weight: 570;
-}
-
-.order-card__count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--text-muted);
-  font-size: 0.72rem;
-}
-
-.order-card__count strong {
-  color: var(--text-base);
-  font-size: 0.79rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-
-.order-card__arrow {
-  position: absolute;
-  top: 20px;
-  right: 18px;
-  width: 17px;
-  height: 17px;
-  color: var(--text-faint);
-  transition: color 140ms ease, transform 140ms ease;
-}
-
-.order-card:hover .order-card__arrow {
-  color: var(--brand-strong);
-  transform: translate(2px, -2px);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-@media (max-width: 520px) {
-  .order-card {
-    gap: 15px;
-    padding: 17px 17px 16px;
-    border-radius: 20px;
-  }
-
-  .order-card__number {
-    font-size: 1.02rem;
-  }
-
-  .order-card__arrow {
-    top: 17px;
-    right: 15px;
-  }
-
-  .order-card__header {
-    padding-right: 19px;
-  }
-}
-</style>

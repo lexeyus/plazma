@@ -82,28 +82,33 @@ useHead({
 </script>
 
 <template>
-  <div class="orders-page" :data-hydrated="hydrated ? 'true' : 'false'">
-    <header class="orders-heading rise-in">
-      <div class="orders-heading__row">
-        <h1>Заказы</h1>
-        <span v-if="orders.length" class="orders-heading__count">
+  <div class="min-w-0" data-testid="orders-page" :data-hydrated="hydrated ? 'true' : 'false'">
+    <header class="pt-6 max-sm:pt-4">
+      <div class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+        <h1 class="m-0 text-4xl font-bold tracking-tight text-highlighted sm:text-5xl">Заказы</h1>
+        <span v-if="orders.length" class="text-xs font-medium whitespace-nowrap text-dimmed">
           {{ orders.length }} {{ pluralizeRu(orders.length, ["заявка", "заявки", "заявок"]) }}
         </span>
       </div>
     </header>
 
-    <section v-if="error" class="surface-card load-error" role="alert">
-      <div class="load-error__icon" aria-hidden="true"><UIcon name="i-lucide-cloud-off" /></div>
-      <h2>Не удалось загрузить заказы</h2>
-      <p>Сервис не ответил. Проверьте соединение и попробуйте ещё раз — данные демо-сессии сохранятся.</p>
-      <UButton
-        color="primary"
-        icon="i-lucide-refresh-cw"
-        label="Повторить"
-        :loading="pending"
-        @click="refresh()"
-      />
-    </section>
+    <AppStatePanel
+      v-if="error"
+      role="alert"
+      icon="i-lucide-cloud-off"
+      title="Не удалось загрузить заказы"
+      description="Сервис не ответил. Проверьте соединение и попробуйте ещё раз — данные демо-сессии сохранятся."
+    >
+      <template #actions>
+        <UButton
+          color="primary"
+          icon="i-lucide-refresh-cw"
+          label="Повторить"
+          :loading="pending"
+          @click="refresh()"
+        />
+      </template>
+    </AppStatePanel>
 
     <template v-else>
       <OrdersFilterBar
@@ -117,192 +122,47 @@ useHead({
         :total-count="orders.length"
       />
 
-      <div v-if="filteredOrders.length" class="orders-grid" aria-label="Список заказов">
+      <div
+        v-if="filteredOrders.length"
+        class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,390px),1fr))] gap-4 max-sm:mt-3.5 max-sm:gap-3"
+        aria-label="Список заказов"
+      >
         <OrderCard v-for="order in filteredOrders" :key="order.number" :order="order" />
       </div>
 
-      <section v-else-if="orders.length" class="surface-card empty-state" aria-live="polite">
-        <span class="empty-state__icon" aria-hidden="true"><UIcon name="i-lucide-search-x" /></span>
-        <h2>По выбранным фильтрам заявок нет</h2>
-        <p>Измените статус или период. Все отменённые заявки можно снова показать, выключив переключатель.</p>
-        <UButton
-          v-if="hasActiveFilters"
-          color="primary"
-          icon="i-lucide-rotate-ccw"
-          label="Сбросить фильтры"
-          @click="resetFilters"
-        />
-      </section>
+      <AppStatePanel
+        v-else-if="orders.length"
+        icon="i-lucide-search-x"
+        title="По выбранным фильтрам заявок нет"
+        description="Измените статус или период. Все отменённые заявки можно снова показать, выключив переключатель."
+        aria-live="polite"
+        data-testid="filter-empty-state"
+      >
+        <template #actions>
+          <UButton
+            v-if="hasActiveFilters"
+            color="primary"
+            icon="i-lucide-rotate-ccw"
+            label="Сбросить фильтры"
+            @click="resetFilters"
+          />
+        </template>
+      </AppStatePanel>
 
-      <div v-else-if="pending" class="loading-block" aria-live="polite">
-        <UIcon name="i-lucide-loader-circle" class="loading-block__spinner" aria-hidden="true" />
-        <span>Загружаем заказы…</span>
-      </div>
+      <AppStatePanel
+        v-else-if="pending"
+        loading
+        icon="i-lucide-loader-circle"
+        title="Загружаем заказы…"
+        aria-live="polite"
+      />
 
-      <section v-else class="surface-card empty-state">
-        <h2>Заказов пока нет</h2>
-        <p>Новые заявки появятся здесь.</p>
-      </section>
+      <AppStatePanel
+        v-else
+        icon="i-lucide-clipboard-list"
+        title="Заказов пока нет"
+        description="Новые заявки появятся здесь."
+      />
     </template>
   </div>
 </template>
-
-<style scoped>
-.orders-page {
-  min-width: 0;
-}
-
-.orders-heading {
-  padding-top: 24px;
-}
-
-.orders-heading__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 16px;
-  margin-top: 5px;
-}
-
-.orders-heading h1 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: clamp(2.15rem, 4.8vw, 3.35rem);
-  font-weight: 680;
-  letter-spacing: -0.05em;
-  line-height: 1.05;
-}
-
-.orders-heading__count {
-  color: var(--text-faint);
-  font-size: 0.78rem;
-  font-weight: 560;
-  white-space: nowrap;
-}
-
-.orders-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr));
-  gap: 16px;
-  margin-top: 18px;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 9px;
-  margin-top: 18px;
-  padding: 31px;
-}
-
-.empty-state__icon {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 13px;
-  color: var(--brand-strong);
-  background: var(--brand-soft);
-}
-
-.empty-state__icon :deep(svg) {
-  width: 21px;
-  height: 21px;
-}
-
-.empty-state h2 {
-  margin: 3px 0 0;
-  color: var(--text-strong);
-  font-size: 1.26rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-
-.empty-state p {
-  max-width: 54ch;
-  margin: 0 0 7px;
-  color: var(--text-muted);
-  font-size: 0.88rem;
-  line-height: 1.55;
-}
-
-.load-error {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: 650px;
-  margin-top: 28px;
-  padding: 30px;
-}
-
-.load-error__icon {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: 13px;
-  color: var(--brand-strong);
-  background: var(--brand-soft);
-}
-
-.load-error__icon :deep(svg) {
-  width: 22px;
-  height: 22px;
-}
-
-.load-error h2 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 1.46rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
-
-.load-error p {
-  margin: 0 0 7px;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.loading-block {
-  display: flex;
-  min-height: 32vh;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--text-muted);
-  font-size: 0.95rem;
-}
-
-.loading-block__spinner {
-  width: 20px;
-  height: 20px;
-  animation: spin 850ms linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (max-width: 640px) {
-  .orders-heading {
-    padding-top: 18px;
-  }
-
-  .orders-grid {
-    gap: 12px;
-    margin-top: 14px;
-  }
-
-  .empty-state {
-    padding: 24px 20px;
-  }
-
-  .load-error {
-    padding: 24px 20px;
-  }
-}
-</style>

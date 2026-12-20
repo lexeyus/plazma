@@ -37,6 +37,14 @@ const statusMeta: Record<ItemStatus, { label: string; color: UiColor }> = {
   clarification: { label: "Нужно уточнить", color: "warning" },
 };
 
+const statusSurface: Record<ItemStatus, string> = {
+  matched: "",
+  pending: "border border-dashed border-warning/50 bg-warning/5 shadow-none ring-0",
+  not_offered: "border border-dashed border-accented bg-muted/30 shadow-none ring-0",
+  removed: "border border-dashed border-accented bg-muted/30 shadow-none ring-0",
+  clarification: "border border-warning/35 bg-warning/5 shadow-none ring-0",
+};
+
 const lineHint = computed(() => {
   if (isClarification.value) {
     if (selectedChoice.value === "remove") return "Не войдёт в счёт";
@@ -55,13 +63,19 @@ const lineHint = computed(() => {
 </script>
 
 <template>
-  <article
-    class="order-item surface-card"
+  <UCard
+    data-testid="order-item"
     :data-status="item.status"
     :aria-label="`Позиция ${item.position}: ${item.clientName}`"
+    :class="[statusSurface[item.status], 'group min-w-0 transition-shadow hover:shadow-md hover:ring-primary/30']"
+    :ui="{ body: 'grid grid-cols-[158px_minmax(0,1fr)] items-start gap-x-5 gap-y-3 p-5 max-md:grid-cols-[110px_minmax(0,1fr)] max-md:gap-x-4 max-md:p-4 max-sm:grid-cols-[86px_minmax(0,1fr)] max-sm:gap-x-3 max-sm:px-3.5 max-sm:py-4' }"
   >
-    <div class="order-item__left">
-      <div class="order-item__thumb" :class="{ 'is-missing': failedImage }">
+    <div class="flex min-w-0 flex-col items-start gap-3">
+      <div
+        class="grid size-[132px] flex-none place-items-center overflow-hidden rounded-2xl border border-default bg-elevated/50 max-md:size-[98px] max-sm:size-[78px] max-[370px]:size-[66px] group-data-[status=pending]:border-warning/40 group-data-[status=pending]:bg-warning/10"
+        :class="failedImage ? 'bg-muted' : ''"
+        data-testid="item-thumb"
+      >
         <NuxtImg
           v-if="!failedImage"
           :src="item.imageUrl"
@@ -71,93 +85,118 @@ const lineHint = computed(() => {
           format="webp"
           fit="contain"
           loading="lazy"
+          class="size-full object-contain p-1 mix-blend-multiply"
           @error="failedImage = true"
         />
-        <UIcon v-else name="i-lucide-package-open" aria-hidden="true" />
+        <UIcon v-else name="i-lucide-package-open" class="size-8 text-dimmed" aria-hidden="true" />
       </div>
 
-      <div class="order-item__amount">
-        <div v-if="lineAmount !== null" class="line-total money">{{ formatKopecks(lineAmount) }}</div>
-        <div v-else class="line-total line-total--empty" aria-label="Сумма не определена">—</div>
-        <div class="line-calc">{{ lineHint }}</div>
+      <div class="min-w-0">
+        <div
+          v-if="lineAmount !== null"
+          class="text-xl leading-tight font-bold tracking-tight whitespace-nowrap text-highlighted"
+          data-testid="item-line-total"
+        >
+          {{ formatKopecks(lineAmount) }}
+        </div>
+        <div v-else class="text-2xl leading-tight font-normal text-dimmed" aria-label="Сумма не определена" data-testid="item-line-total">—</div>
+        <div class="mt-1.5 text-xs leading-snug text-muted">{{ lineHint }}</div>
       </div>
-
     </div>
 
-    <div class="order-item__body">
-      <div class="item-request">
-        <div class="item-request__topline">
-          <span class="item-kicker">Вы запросили</span>
+    <div class="grid min-w-0 gap-3.5">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-x-2.5 gap-y-1.5" data-testid="item-request-topline">
+          <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">Вы запросили</span>
           <UBadge
-            class="order-item__status"
             :color="statusMeta[item.status].color"
             variant="soft"
             size="sm"
             :label="statusMeta[item.status].label"
+            class="shrink-0"
+            data-testid="item-status"
           />
         </div>
-        <div class="item-request__name-row">
-          <h3 class="item-name">{{ item.clientName }}</h3>
-          <span class="item-request__qty">
-            <span class="money">{{ item.quantity }}</span> {{ item.unit }}
+        <div class="mt-1 flex items-start gap-3" data-testid="item-request-name-row">
+          <h3 class="m-0 min-w-0 flex-1 text-base leading-snug font-semibold tracking-tight wrap-anywhere text-highlighted" data-testid="item-name">
+            {{ item.clientName }}
+          </h3>
+          <span class="shrink-0 pt-1 text-xs leading-snug whitespace-nowrap text-muted" data-testid="item-qty">
+            <span class="tabular-nums">{{ item.quantity }}</span> {{ item.unit }}
           </span>
         </div>
       </div>
 
-      <div v-if="isClarification" class="item-offer item-offer--clarification">
-        <fieldset class="clarification-options">
-          <legend class="item-kicker">Предложено — выберите вариант</legend>
-          <p v-if="item.clarificationQuestion" class="item-offer__question">
+      <div v-if="isClarification" class="min-w-0 rounded-2xl border border-warning/30 bg-warning/5 p-3.5">
+        <fieldset class="m-0 grid min-w-0 gap-2 border-0 p-0">
+          <legend class="p-0 text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">
+            Предложено — выберите вариант
+          </legend>
+          <p v-if="item.clarificationQuestion" class="mt-0.5 mb-0 text-sm leading-relaxed text-warning">
             {{ item.clarificationQuestion }}
           </p>
 
           <label
             v-for="option in item.clarificationOptions"
             :key="option.id"
-            class="clarification-option"
-            :class="{ 'is-selected': selectedChoice === option.id }"
+            class="relative flex min-w-0 cursor-pointer flex-wrap items-start gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/40"
+            :class="selectedChoice === option.id ? 'border-primary bg-primary/5' : 'border-default bg-default hover:border-primary/40'"
             :data-option-id="option.id"
+            data-testid="clarification-option"
           >
             <input
-              class="visually-hidden"
+              class="sr-only"
               type="radio"
               :name="optionGroupName"
               :value="option.id"
               :checked="selectedChoice === option.id"
               @change="emit('select', item.position, option.id)"
             >
-            <span class="clarification-option__radio" aria-hidden="true" />
-            <span class="clarification-option__copy">
-              <span class="clarification-option__title">{{ option.title }}</span>
-              <span v-if="option.supplierSku" class="clarification-option__sku mono">
-                Артикул {{ option.supplierSku }}
-              </span>
-              <span v-if="option.shippingEta" class="clarification-option__eta">
-                {{ option.shippingEta }}
-              </span>
+            <span
+              class="mt-0.5 grid size-4 flex-none place-items-center rounded-full border bg-default"
+              :class="selectedChoice === option.id ? 'border-primary' : 'border-accented'"
+              aria-hidden="true"
+            >
+              <span v-if="selectedChoice === option.id" class="size-2 rounded-full bg-primary" />
             </span>
-            <span class="clarification-option__price">
-              <strong class="money">{{ formatKopecks(option.unitPriceKopecks) }} / {{ item.unit }}</strong>
-              <span>{{ formatKopecks(option.unitPriceKopecks * item.quantity) }} за {{ item.quantity }} {{ item.unit }}</span>
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="text-sm leading-snug font-semibold text-highlighted">{{ option.title }}</span>
+              <span v-if="option.supplierSku" class="font-mono text-xs leading-snug text-dimmed">Артикул {{ option.supplierSku }}</span>
+              <span v-if="option.shippingEta" class="text-xs leading-snug text-dimmed">{{ option.shippingEta }}</span>
+            </span>
+            <span class="flex flex-none flex-col items-end gap-0.5 pl-1.5 text-right max-sm:w-full max-sm:flex-row max-sm:items-baseline max-sm:justify-end max-sm:pl-7">
+              <strong class="text-sm leading-snug font-semibold whitespace-nowrap text-highlighted">
+                {{ formatKopecks(option.unitPriceKopecks) }} / {{ item.unit }}
+              </strong>
+              <span class="text-xs leading-snug whitespace-nowrap text-dimmed">
+                {{ formatKopecks(option.unitPriceKopecks * item.quantity) }} за {{ item.quantity }} {{ item.unit }}
+              </span>
             </span>
           </label>
 
           <label
-            class="clarification-option clarification-option--remove"
-            :class="{ 'is-selected': selectedChoice === 'remove' }"
+            class="relative flex min-w-0 cursor-pointer flex-wrap items-start gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary/40"
+            :class="selectedChoice === 'remove' ? 'border-error/50 bg-error/5' : 'border-default bg-default hover:border-error/30'"
+            data-testid="clarification-remove"
           >
             <input
-              class="visually-hidden"
+              class="sr-only"
               type="radio"
               :name="optionGroupName"
               value="remove"
               :checked="selectedChoice === 'remove'"
               @change="emit('select', item.position, 'remove')"
             >
-            <span class="clarification-option__radio" aria-hidden="true" />
-            <span class="clarification-option__copy">
-              <span class="clarification-option__title">Удалить позицию</span>
-              <span class="clarification-option__eta">Не включать этот товар в счёт</span>
+            <span
+              class="mt-0.5 grid size-4 flex-none place-items-center rounded-full border bg-default"
+              :class="selectedChoice === 'remove' ? 'border-error' : 'border-accented'"
+              aria-hidden="true"
+            >
+              <span v-if="selectedChoice === 'remove'" class="size-2 rounded-full bg-error" />
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="text-sm leading-snug font-semibold text-muted">Удалить позицию</span>
+              <span class="text-xs leading-snug text-dimmed">Не включать этот товар в счёт</span>
             </span>
           </label>
         </fieldset>
@@ -165,30 +204,39 @@ const lineHint = computed(() => {
 
       <div
         v-else-if="item.status === 'matched' || item.status === 'removed'"
-        class="item-offer"
-        :class="{ 'item-offer--removed': item.status === 'removed' }"
+        class="min-w-0 rounded-2xl border p-3.5"
+        :class="item.status === 'removed' ? 'border-default bg-default' : 'border-primary/20 bg-primary/5'"
       >
-        <span class="item-kicker">Предложено</span>
-        <p class="item-name item-name--offer">{{ item.supplierName }}</p>
-        <p v-if="item.unitPriceKopecks !== null" class="item-offer__unit-price">
-          <span>Цена за единицу</span>
-          <strong class="money">{{ formatKopecks(item.unitPriceKopecks) }} / {{ item.unit }}</strong>
+        <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">Предложено</span>
+        <p class="mt-1 mb-0 text-base leading-snug font-medium tracking-tight wrap-anywhere text-highlighted">
+          {{ item.supplierName }}
         </p>
-        <div class="item-offer__meta">
-          <span v-if="item.supplierSku" class="mono">Артикул {{ item.supplierSku }}</span>
-          <span v-if="item.shippingEta && item.status === 'matched'" class="eta">
-            <UIcon name="i-lucide-truck" aria-hidden="true" />
+        <p
+          v-if="item.unitPriceKopecks !== null"
+          class="mt-2 mb-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs leading-snug text-dimmed"
+          data-testid="item-unit-price"
+        >
+          <span>Цена за единицу</span>
+          <strong class="text-sm font-semibold text-default">{{ formatKopecks(item.unitPriceKopecks) }} / {{ item.unit }}</strong>
+        </p>
+        <div class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs leading-snug text-muted">
+          <span v-if="item.supplierSku" class="font-mono text-xs">Артикул {{ item.supplierSku }}</span>
+          <span v-if="item.shippingEta && item.status === 'matched'" class="inline-flex items-center gap-1">
+            <UIcon name="i-lucide-truck" class="size-3.5 flex-none text-primary" aria-hidden="true" />
             {{ item.shippingEta }}
           </span>
         </div>
       </div>
 
-      <div v-else class="item-offer item-offer--waiting">
-        <span class="item-kicker">Предложение поставщика</span>
-        <p class="item-name item-name--offer">
+      <div v-else class="min-w-0">
+        <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">Предложение поставщика</span>
+        <p
+          class="mt-1 mb-0 text-base leading-snug font-medium tracking-tight wrap-anywhere text-highlighted"
+          :class="item.status === 'pending' ? 'text-warning' : ''"
+        >
           {{ item.status === "pending" ? "Ещё подбираем товар" : "Не вошло в предложение" }}
         </p>
-        <p class="item-offer__waiting-text">
+        <p class="mt-1.5 mb-0 text-sm leading-relaxed text-muted">
           {{
             item.status === "pending"
               ? "Сообщим, когда появится предложение. Сейчас от вас ничего не требуется. Позиция не включена в счёт и итог."
@@ -197,464 +245,5 @@ const lineHint = computed(() => {
         </p>
       </div>
     </div>
-  </article>
+  </UCard>
 </template>
-
-<style scoped>
-.order-item {
-  display: grid;
-  grid-template-columns: 158px minmax(0, 1fr);
-  column-gap: 22px;
-  align-items: start;
-  padding: 21px 23px 21px 21px;
-  border-radius: 20px;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.order-item:hover {
-  border-color: #d3e2f5;
-}
-
-.order-item[data-status="pending"] {
-  border-color: var(--warning-line);
-  border-style: dashed;
-  background: #fffaf0;
-  box-shadow: none;
-}
-
-.order-item[data-status="not_offered"],
-.order-item[data-status="removed"] {
-  border-color: #cbd8e8;
-  border-style: dashed;
-  background: #fbfcfe;
-  box-shadow: none;
-}
-
-.order-item[data-status="clarification"] {
-  border-color: #ebd29e;
-  background: #fffdf8;
-}
-
-.order-item__left {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 11px;
-}
-
-.order-item__thumb {
-  display: grid;
-  width: 132px;
-  height: 132px;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  background: #f5f9fe;
-}
-
-.order-item[data-status="pending"] .order-item__thumb {
-  border-color: #f1dfbc;
-  background: #fff4de;
-}
-
-.order-item__thumb :deep(img) {
-  width: 100%;
-  height: 100%;
-  padding: 3px;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-}
-
-.order-item__thumb :deep(svg) {
-  width: 32px;
-  height: 32px;
-  color: var(--text-faint);
-}
-
-.order-item__amount {
-  min-width: 0;
-}
-
-.line-total {
-  color: var(--text-strong);
-  font-size: 1.26rem;
-  font-weight: 680;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-}
-
-.line-total--empty {
-  color: var(--text-faint);
-  font-size: 1.5rem;
-  font-weight: 480;
-}
-
-.line-calc {
-  margin-top: 5px;
-  color: var(--text-muted);
-  font-size: 0.69rem;
-  line-height: 1.45;
-}
-
-.order-item__body {
-  display: grid;
-  min-width: 0;
-  gap: 14px;
-}
-
-.item-request,
-.item-offer {
-  min-width: 0;
-}
-
-.item-kicker {
-  display: block;
-  color: var(--text-faint);
-  font-size: 0.65rem;
-  font-weight: 680;
-  letter-spacing: 0.075em;
-  line-height: 1.35;
-  text-transform: uppercase;
-}
-
-.item-name {
-  margin: 4px 0 0;
-  color: var(--text-strong);
-  font-size: 0.935rem;
-  font-weight: 620;
-  letter-spacing: -0.008em;
-  line-height: 1.42;
-  overflow-wrap: anywhere;
-}
-
-.item-name--offer {
-  font-weight: 590;
-}
-
-.item-request__topline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px 10px;
-}
-
-.item-request__name-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.item-request__name-row .item-name {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.item-request__qty {
-  flex: 0 0 auto;
-  margin: 5px 0 0;
-  color: var(--text-muted);
-  line-height: 1.35;
-  font-size: 0.77rem;
-  white-space: nowrap;
-}
-
-.order-item__status {
-  flex: 0 0 auto;
-}
-
-.item-offer {
-  padding: 12px 14px 13px;
-  border: 1px solid #e5f0ff;
-  border-radius: 13px;
-  background: var(--brand-softer);
-}
-
-.item-offer--removed {
-  border-color: var(--line);
-  background: #ffffff;
-}
-
-.item-offer--waiting {
-  padding: 2px 0 0;
-  border-color: transparent;
-  background: transparent;
-}
-
-.order-item[data-status="pending"] .item-offer--waiting {
-  color: var(--warning);
-}
-
-.order-item[data-status="pending"] .item-offer--waiting .item-name {
-  color: #7e4b11;
-}
-
-.order-item[data-status="clarification"] .item-offer--clarification {
-  padding: 14px;
-  border-color: #eedfbd;
-  background: #fffcf5;
-}
-
-.clarification-options {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.clarification-options legend {
-  padding: 0;
-}
-
-.item-offer__question {
-  margin: 3px 0 4px;
-  color: #815410;
-  font-size: 0.79rem;
-  line-height: 1.45;
-}
-
-.clarification-option {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-  padding: 10px 11px;
-  border: 1px solid #e4e9f1;
-  border-radius: 12px;
-  color: var(--text-base);
-  background: #fff;
-  cursor: pointer;
-  transition: border-color 130ms ease, background 130ms ease, box-shadow 130ms ease;
-}
-
-.clarification-option:hover {
-  border-color: #b8cff0;
-}
-
-.clarification-option.is-selected {
-  border-color: var(--brand);
-  background: var(--brand-softer);
-  box-shadow: inset 3px 0 0 var(--brand);
-}
-
-.clarification-option:has(input:focus-visible) {
-  outline: 3px solid rgba(29, 122, 252, 0.4);
-  outline-offset: 2px;
-}
-
-.clarification-option__radio {
-  display: grid;
-  width: 17px;
-  height: 17px;
-  flex: 0 0 auto;
-  place-items: center;
-  margin-top: 2px;
-  border: 1.5px solid #c2d0e1;
-  border-radius: 50%;
-  background: #fff;
-}
-
-.clarification-option.is-selected .clarification-option__radio {
-  border-color: var(--brand);
-}
-
-.clarification-option.is-selected .clarification-option__radio::after {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--brand);
-  content: "";
-}
-
-.clarification-option__copy {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.clarification-option__title {
-  color: var(--text-strong);
-  font-size: 0.82rem;
-  font-weight: 620;
-  line-height: 1.4;
-}
-
-.clarification-option__sku,
-.clarification-option__eta {
-  color: var(--text-faint);
-  font-size: 0.67rem;
-  line-height: 1.4;
-}
-
-.clarification-option__price {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  padding-left: 6px;
-  text-align: right;
-}
-
-.clarification-option__price strong {
-  color: var(--text-strong);
-  font-size: 0.83rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.clarification-option__price span {
-  color: var(--text-faint);
-  font-size: 0.64rem;
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
-.clarification-option--remove .clarification-option__title {
-  color: var(--text-muted);
-}
-
-.clarification-option--remove.is-selected {
-  border-color: #dba6a1;
-  background: var(--danger-soft);
-  box-shadow: inset 3px 0 0 var(--danger);
-}
-
-.clarification-option--remove.is-selected .clarification-option__radio {
-  border-color: var(--danger);
-}
-
-.clarification-option--remove.is-selected .clarification-option__radio::after {
-  background: var(--danger);
-}
-
-.item-offer__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 10px;
-  margin-top: 8px;
-  color: var(--text-muted);
-  font-size: 0.69rem;
-  line-height: 1.35;
-}
-
-.item-offer__unit-price {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin: 8px 0 0;
-  color: var(--text-faint);
-  font-size: 0.69rem;
-  line-height: 1.4;
-}
-
-.item-offer__unit-price strong {
-  color: var(--text-base);
-  font-size: 0.76rem;
-  font-weight: 640;
-}
-
-.item-offer__meta .mono {
-  font-size: 0.65rem;
-}
-
-.eta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.eta :deep(svg) {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 auto;
-  color: var(--brand-strong);
-}
-
-.item-offer__waiting-text {
-  margin: 6px 0 0;
-  color: var(--text-muted);
-  font-size: 0.76rem;
-  line-height: 1.42;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-@media (max-width: 700px) {
-  .order-item {
-    grid-template-columns: 110px minmax(0, 1fr);
-    column-gap: 15px;
-    padding: 16px 16px 17px 15px;
-  }
-
-  .order-item__thumb {
-    width: 98px;
-    height: 98px;
-    border-radius: 15px;
-  }
-
-  .line-total {
-    font-size: 1.1rem;
-  }
-
-  .line-calc {
-    font-size: 0.65rem;
-  }
-}
-
-@media (max-width: 520px) {
-  .order-item {
-    grid-template-columns: 86px minmax(0, 1fr);
-    column-gap: 12px;
-    padding: 14px 13px 15px;
-  }
-
-  .order-item__thumb {
-    width: 78px;
-    height: 78px;
-    border-radius: 13px;
-  }
-
-  .clarification-option {
-    flex-wrap: wrap;
-  }
-
-  .clarification-option__price {
-    width: 100%;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: flex-end;
-    padding-left: 26px;
-  }
-}
-
-@media (max-width: 370px) {
-  .order-item {
-    grid-template-columns: 70px minmax(0, 1fr);
-    column-gap: 10px;
-  }
-
-  .order-item__thumb {
-    width: 66px;
-    height: 66px;
-  }
-}
-</style>
