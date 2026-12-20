@@ -37,16 +37,12 @@ useHead({
 <template>
   <div class="invoices-page" :data-hydrated="hydrated ? 'true' : 'false'">
     <header class="invoices-heading rise-in">
-      <p class="eyebrow">Документы</p>
       <div class="invoices-heading__row">
         <h1>Счета</h1>
         <span v-if="invoices.length" class="invoices-heading__count">
           {{ invoices.length }} {{ pluralizeRu(invoices.length, ["счёт", "счёта", "счетов"]) }}
         </span>
       </div>
-      <p class="invoices-heading__lead">
-        Актуальные редакции счетов по вашим заявкам. Счёт можно открыть для скачивания в любой момент.
-      </p>
     </header>
 
     <section v-if="error" class="surface-card load-error" role="alert">
@@ -62,15 +58,7 @@ useHead({
       />
     </section>
 
-    <section v-else-if="invoices.length" class="surface-card invoice-card" aria-labelledby="invoice-list-title">
-      <div class="invoice-card__head">
-        <div>
-          <p class="eyebrow">Документы по заявкам</p>
-          <h2 id="invoice-list-title">Актуальные счета</h2>
-        </div>
-        <p>Старая редакция уступает место новой после изменения заказа.</p>
-      </div>
-
+    <section v-else-if="invoices.length" class="surface-card invoice-card" aria-label="Счета по заявкам">
       <table class="invoice-table">
         <caption class="visually-hidden">Список актуальных счетов по заявкам</caption>
         <thead>
@@ -165,43 +153,9 @@ useHead({
   white-space: nowrap;
 }
 
-.invoices-heading__lead {
-  max-width: 62ch;
-  margin: 10px 0 0;
-  color: var(--text-muted);
-  font-size: 0.97rem;
-  line-height: 1.55;
-}
-
 .invoice-card {
   margin-top: 24px;
   padding: 22px 23px 8px;
-}
-
-.invoice-card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px 24px;
-  margin-bottom: 14px;
-}
-
-.invoice-card__head h2 {
-  margin: 4px 0 0;
-  color: var(--text-strong);
-  font-size: 1.28rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-
-.invoice-card__head p:not(.eyebrow) {
-  max-width: 330px;
-  margin: 0 0 2px;
-  color: var(--text-faint);
-  font-size: 0.72rem;
-  line-height: 1.45;
-  text-align: right;
 }
 
 .invoice-table {
@@ -430,16 +384,6 @@ useHead({
     box-shadow: none;
   }
 
-  .invoice-card__head {
-    display: block;
-    padding: 0 2px;
-  }
-
-  .invoice-card__head p:not(.eyebrow) {
-    margin-top: 8px;
-    text-align: left;
-  }
-
   .invoice-table,
   .invoice-table tbody,
   .invoice-table tr,
@@ -531,9 +475,5 @@ useHead({
     padding-top: 18px;
   }
 
-  .invoices-heading__lead {
-    margin-top: 8px;
-    font-size: 0.9rem;
-  }
 }
 </style>

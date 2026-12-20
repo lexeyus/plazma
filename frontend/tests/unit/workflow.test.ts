@@ -7,6 +7,7 @@ import {
   getCountSummary,
   getHeroContent,
   getPaymentDescription,
+  getProcessedCountLabel,
   getTimeline,
   isDraftChanged,
   toEditPayload,
@@ -125,5 +126,11 @@ describe("workflow presentation helpers", () => {
     expect(ORDER_STATE_META.payment_processing.label).toBe("Платёж обрабатывается");
     expect(ORDER_STATE_META.sourcing.label).toBe("Подбираем товары");
     expect(ORDER_STATE_META.cancelled.label).toBe("Отменено");
+  });
+
+  it("shows processed items as a ratio before payment and as a single number after", () => {
+    expect(getProcessedCountLabel(makeOrder({ paymentStatus: "unpaid", matchedCount: 9, totalCount: 10 }))).toBe("9/10");
+    expect(getProcessedCountLabel(makeOrder({ paymentStatus: "processing", matchedCount: 9, totalCount: 10 }))).toBe("9/10");
+    expect(getProcessedCountLabel(makeOrder({ paymentStatus: "paid", matchedCount: 9, totalCount: 10 }))).toBe("9");
   });
 });

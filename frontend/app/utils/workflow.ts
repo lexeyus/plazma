@@ -88,6 +88,13 @@ export function getOrderDisplayState(order: Pick<Order, "workflowStatus" | "paym
   return order.workflowStatus;
 }
 
+/** Before payment show the whole picture (9/10); after payment only the processed count remains. */
+export function getProcessedCountLabel(
+  order: Pick<Order, "paymentStatus" | "matchedCount" | "totalCount">,
+): string {
+  return order.paymentStatus === "paid" ? String(order.matchedCount) : `${order.matchedCount}/${order.totalCount}`;
+}
+
 export type TimelineState = "done" | "current" | "upcoming";
 
 export interface TimelineStep {

@@ -13,6 +13,7 @@ const saving = ref(false);
 const errorMessage = ref("");
 const toast = useToast();
 const excludedItems = computed(() => props.order.items.filter((item) => item.status !== "matched"));
+const modalTitle = computed(() => `Оплата заявки № ${props.order.number}`);
 const excludedLabel = computed(() => {
   const labels: Record<string, string> = {
     pending: "ожидает подбора",
@@ -35,13 +36,13 @@ async function confirm(): Promise<void> {
     const next = await props.pay(props.order.offerRevision);
     emit("paid", next);
     toast.add({
-      title: "Оплата отмечена в демо-режиме",
+      title: "Оплата подтверждена",
       description: "Заявка перешла в статус «Заказ в работе».",
       color: "success",
     });
     open.value = false;
   } catch (error) {
-    errorMessage.value = apiErrorMessage(error, "Не удалось показать демо-оплату. Попробуйте ещё раз.");
+    errorMessage.value = apiErrorMessage(error, "Не удалось подтвердить оплату. Попробуйте ещё раз.");
   } finally {
     saving.value = false;
   }
@@ -51,24 +52,14 @@ async function confirm(): Promise<void> {
 <template>
   <UModal
     v-model:open="open"
-    title="Оплата в учебном прототипе"
-    description="Это демонстрация перехода, а не платёжная форма."
+    :title="modalTitle"
     :dismissible="!saving"
-    :ui="{ content: 'sm:max-w-[510px]' }"
+    :ui="{ content: 'sm:max-w-[490px]' }"
   >
     <template #body>
       <div class="pay-modal">
-        <section v-if="excludedItems.length" class="pay-excluded" aria-labelledby="pay-excluded-title">
-          <div class="pay-excluded__head">
-            <span class="pay-excluded__icon" aria-hidden="true"><UIcon name="i-lucide-triangle-alert" /></span>
-            <div>
-              <p class="pay-excluded__eyebrow">Проверьте состав</p>
-              <h3 id="pay-excluded-title">Некоторые товары не вошли в счёт</h3>
-            </div>
-          </div>
-          <p class="pay-excluded__text">
-            В оплату войдут только подобранные позиции. Перечисленные ниже товары в счёт не включены.
-          </p>
+        <p class="pay-modal__check">Проверьте состав</p>
+        <section v-if="excludedItems.length" class="pay-excluded" aria-label="Товары, которые не вошли в счёт">
           <ul class="pay-excluded__list">
             <li v-for="item in excludedItems" :key="item.position">
               <span class="pay-excluded__thumb">
@@ -96,14 +87,6 @@ async function confirm(): Promise<void> {
           <span>Сумма к оплате</span>
           <strong class="money">{{ formatKopecks(order.totalKopecks) }}</strong>
         </div>
-        <p class="pay-modal__text">
-          Реальный платёжный шлюз не подключён, деньги не списываются. Кнопка ниже только показывает, как заявка перейдёт в следующий этап после оплаты.
-        </p>
-        <ul class="pay-modal__checklist">
-          <li><UIcon name="i-lucide-check" aria-hidden="true" /><span>Статус оплаты станет «Оплачено»</span></li>
-          <li><UIcon name="i-lucide-check" aria-hidden="true" /><span>Заявка перейдёт в «Заказ в работе»</span></li>
-          <li><UIcon name="i-lucide-check" aria-hidden="true" /><span>Редактирование заказа станет недоступно</span></li>
-        </ul>
         <UAlert
           v-if="errorMessage"
           color="error"
@@ -126,7 +109,7 @@ async function confirm(): Promise<void> {
         <UButton
           color="primary"
           icon="i-lucide-credit-card"
-          label="Подтвердить демо-оплату"
+          label="Подтвердить оплату"
           :loading="saving"
           @click="confirm"
         />
@@ -141,57 +124,19 @@ async function confirm(): Promise<void> {
   gap: 16px;
 }
 
+.pay-modal__check {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 0.97rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
 .pay-excluded {
   padding: 14px 14px 13px;
   border: 2px solid #d85a52;
   border-radius: 15px;
   background: #fff7f6;
-}
-
-.pay-excluded__head {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-}
-
-.pay-excluded__icon {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 9px;
-  color: var(--danger);
-  background: #ffe3df;
-}
-
-.pay-excluded__icon :deep(svg) {
-  width: 17px;
-  height: 17px;
-}
-
-.pay-excluded__eyebrow {
-  margin: 0;
-  color: var(--danger);
-  font-size: 0.63rem;
-  font-weight: 700;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
-}
-
-.pay-excluded h3 {
-  margin: 2px 0 0;
-  color: #772c26;
-  font-size: 0.93rem;
-  font-weight: 670;
-  line-height: 1.35;
-}
-
-.pay-excluded__text {
-  margin: 8px 0 9px;
-  color: #73443f;
-  font-size: 0.77rem;
-  line-height: 1.45;
 }
 
 .pay-excluded__list {
@@ -270,37 +215,6 @@ async function confirm(): Promise<void> {
   font-size: 1.45rem;
   font-weight: 670;
   letter-spacing: -0.035em;
-}
-
-.pay-modal__text {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  line-height: 1.55;
-}
-
-.pay-modal__checklist {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--text-base);
-  font-size: 0.83rem;
-}
-
-.pay-modal__checklist li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.pay-modal__checklist :deep(svg) {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: var(--success);
 }
 
 .pay-modal__footer {

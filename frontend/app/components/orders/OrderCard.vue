@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { OrderSummary } from "~/types/order";
 import { formatOrderDate } from "~/utils/date";
-import { formatKopecks, pluralizeRu } from "~/utils/money";
-import { ORDER_STATE_META, getOrderDisplayState } from "~/utils/workflow";
+import { formatKopecks } from "~/utils/money";
+import { ORDER_STATE_META, getOrderDisplayState, getProcessedCountLabel } from "~/utils/workflow";
 
 const props = defineProps<{ order: OrderSummary }>();
 const failedImages = reactive(new Set<number>());
@@ -10,7 +10,7 @@ const failedImages = reactive(new Set<number>());
 const state = computed(() => getOrderDisplayState(props.order));
 const meta = computed(() => ORDER_STATE_META[state.value]);
 const preview = computed(() => props.order.previewItems.slice(0, 5));
-const positionCount = computed(() => pluralizeRu(props.order.totalCount, ["позиция", "позиции", "позиций"]));
+const processedCount = computed(() => getProcessedCountLabel(props.order));
 </script>
 
 <template>
@@ -59,7 +59,7 @@ const positionCount = computed(() => pluralizeRu(props.order.totalCount, ["по�
         <span class="order-card__amount money">{{ formatKopecks(order.totalKopecks) }}</span>
         <span v-if="!order.totalIsFinal" class="order-card__provisional">предварительно</span>
       </div>
-      <span class="order-card__count">{{ order.totalCount }} {{ positionCount }}</span>
+      <span class="order-card__count"><strong>{{ processedCount }}</strong> товаров обработано</span>
     </footer>
 
     <UIcon class="order-card__arrow" name="i-lucide-arrow-up-right" aria-hidden="true" />
@@ -204,8 +204,18 @@ const positionCount = computed(() => pluralizeRu(props.order.totalCount, ["по�
 }
 
 .order-card__count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
   color: var(--text-muted);
   font-size: 0.72rem;
+}
+
+.order-card__count strong {
+  color: var(--text-base);
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
 }
 
 .order-card__arrow {

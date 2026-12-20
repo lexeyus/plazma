@@ -30,7 +30,7 @@ Caddy (prod)  ── /api/* ──►  FastAPI (api:8000)  ──►  SQLite /da
 
 На главной по умолчанию `period=12m`, `hideCancelled=false`. Фильтр статуса — Popover с чекбоксами и счётчиками; период — «За 12 месяцев», годы из данных и «Всё время»; «Скрыть отменённые» — switch. Состояние пишется в query `status`, `period`, `hideCancelled` через `router.replace`; фильтрация клиентская, чистыми функциями `app/utils/orderFilters.ts`.
 
-Карточка списка содержит номер, дату, бейдж состояния с иконкой, пять миниатюр, итог и количество позиций. После правки/оплаты/подтверждения уточнений очищается кэш `orders`.
+Карточка списка содержит номер, дату, бейдж состояния с иконкой, пять миниатюр, итог и число обработанных товаров (`matchedCount/totalCount` до оплаты и только `matchedCount` при `paymentStatus = paid`). Заголовочные подсказки списка и счетов не дублируют текст: остаются H1 и количество. После правки/оплаты/подтверждения уточнений очищается кэш `orders`.
 
 ## Детальная заявка
 
@@ -93,7 +93,7 @@ Caddy (prod)  ── /api/* ──►  FastAPI (api:8000)  ──►  SQLite /da
 - `app/components/order/*` — OrderProgress, OrderItems, OrderItemCard, OrderSummary, OrderEditDrawer, DemoPayModal. Старые OrderHero, StatusTimeline и PayerCard удалены.
 - `app/composables` — useDemoApiContext, useOrders, useOrder (правка, demoPay, confirmClarification), useProfile, useDemoReset.
 - `app/utils` — workflow (подписи, состояния, next-тексты, таймлайн, черновик), clarification (черновик, суммы, payload, группировка), orderFilters, date, money.
-- Тесты: backend 33, Vitest 23, Playwright 12 (включая мобильный 390 px).
+- Тесты: backend 33, Vitest 24, Playwright 12 (включая мобильный 390 px).
 
 ## Технические решения и ограничения
 

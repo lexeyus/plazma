@@ -84,16 +84,12 @@ useHead({
 <template>
   <div class="orders-page" :data-hydrated="hydrated ? 'true' : 'false'">
     <header class="orders-heading rise-in">
-      <p class="eyebrow">Кабинет покупателя</p>
       <div class="orders-heading__row">
         <h1>Заказы</h1>
         <span v-if="orders.length" class="orders-heading__count">
           {{ orders.length }} {{ pluralizeRu(orders.length, ["заявка", "заявки", "заявок"]) }}
         </span>
       </div>
-      <p class="orders-heading__lead">
-        Следите за подбором товаров, проверяйте предложения и скачивайте счета в одном месте.
-      </p>
     </header>
 
     <section v-if="error" class="surface-card load-error" role="alert">
@@ -182,14 +178,6 @@ useHead({
   font-size: 0.78rem;
   font-weight: 560;
   white-space: nowrap;
-}
-
-.orders-heading__lead {
-  max-width: 62ch;
-  margin: 10px 0 0;
-  color: var(--text-muted);
-  font-size: 0.97rem;
-  line-height: 1.55;
 }
 
 .orders-grid {
@@ -302,11 +290,6 @@ useHead({
 @media (max-width: 640px) {
   .orders-heading {
     padding-top: 18px;
-  }
-
-  .orders-heading__lead {
-    margin-top: 8px;
-    font-size: 0.9rem;
   }
 
   .orders-grid {

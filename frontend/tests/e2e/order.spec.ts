@@ -57,6 +57,9 @@ test("orders landing: eight states, five photos and animated status glyphs", asy
   await expect(page.locator(".order-card")).toHaveCount(8);
   await expect(page.locator(".order-filters__summary")).toContainText("Показано 8 из 18");
   await expect(page.locator(".order-card").first()).toContainText("№ 853933");
+  await expect(page.locator(".orders-heading .eyebrow")).toHaveCount(0);
+  await expect(page.locator(".orders-heading")).not.toContainText("Кабинет покупателя");
+  await expect(page.locator(".orders-heading")).not.toContainText("Следите за подбором товаров");
 
   const states = await page
     .locator(".order-card .status-badge")
@@ -82,6 +85,11 @@ test("orders landing: eight states, five photos and animated status glyphs", asy
   await expect(page.getByRole("button", { name: "Демо-состояния" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Состав заявки" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link")).toHaveCount(2);
+
+  await expect(card(page, "853932").locator(".order-card__count")).toHaveText("9/10 товаров обработано");
+  await expect(card(page, "853931").locator(".order-card__count")).toHaveText("9/10 товаров обработано");
+  await expect(card(page, "853928").locator(".order-card__count")).toHaveText("9 товаров обработано");
+  await expect(card(page, "853929").locator(".order-card__count")).toHaveText("7/10 товаров обработано");
 });
 
 test("filters: status popover, periods, hidden cancelled and URL restoration", async ({ page, consoleErrors }) => {
@@ -292,10 +300,15 @@ test("payment: renamed button, red warning about excluded items, then payment pa
 
   await page.getByRole("button", { name: "Оплатить", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("деньги не списываются");
+  await expect(dialog).toContainText("Оплата заявки № 853932");
+  await expect(dialog).toContainText("Проверьте состав");
+  await expect(dialog).toContainText("Сумма к оплате");
+  await expect(dialog).not.toContainText("деньги не списываются");
+  await expect(dialog).not.toContainText("учебном прототипе");
+  await expect(dialog).not.toContainText("Статус оплаты станет");
   const warning = dialog.locator(".pay-excluded");
   await expect(warning).toBeVisible();
-  await expect(warning).toContainText("Некоторые товары не вошли в счёт");
+  await expect(warning).not.toContainText("Некоторые товары не вошли в счёт");
   await expect(warning).toContainText("Тройник DN160/110 45°");
   await expect(warning.locator(".pay-excluded__thumb img")).toHaveCount(1);
   const warningStyle = await warning.evaluate((element) => {
@@ -305,7 +318,8 @@ test("payment: renamed button, red warning about excluded items, then payment pa
   expect(warningStyle.style).toBe("solid");
   expect(parseFloat(warningStyle.width)).toBeGreaterThanOrEqual(2);
 
-  await page.getByRole("button", { name: "Подтвердить демо-оплату" }).click();
+  await expect(page.getByRole("button", { name: "Подтвердить демо-оплату" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Подтвердить оплату", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(currentStatus(page)).toHaveText("Заказ в работе");
   await expect(page.locator(".payment-panel")).toContainText("Оплачено");
@@ -367,6 +381,12 @@ test("invoices: only available invoices are listed and an offer PDF downloads", 
   await page.goto("/invoices");
   await expect(page.locator('.invoices-page[data-hydrated="true"]')).toBeVisible();
   await expect(page.locator(".invoice-table tbody tr")).toHaveCount(15);
+  await expect(page.locator(".invoices-heading .eyebrow")).toHaveCount(0);
+  await expect(page.locator(".invoices-heading__lead")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Актуальные счета" })).toHaveCount(0);
+  await expect(page.getByText("Актуальные редакции счетов по вашим заявкам", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("Документы", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Старая редакция уступает место новой после изменения заказа.", { exact: true })).toHaveCount(0);
   await expect(page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853933" })).toHaveCount(0);
   await expect(page.locator(".invoice-table tbody tr").filter({ hasText: "DEMO-853929" })).toHaveCount(0);
 
