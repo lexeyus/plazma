@@ -14,11 +14,12 @@ const emit = defineEmits<{ openEdit: []; openPay: [] }>();
 const totalLabel = computed(() => {
   if (props.order.workflowStatus === "cancelled") return "Сумма заявки";
   if (props.order.pendingCount > 0) return "Итог по оценённым позициям";
+  if (!props.order.totalIsFinal) return "Предварительный итог";
   if (props.order.workflowStatus === "offer_ready") return "Итог предложения";
   return "Итог заказа";
 });
 
-const showEstimate = computed(() => props.order.pendingCount > 0 && props.order.workflowStatus !== "cancelled");
+const showEstimate = computed(() => !props.order.totalIsFinal && props.order.workflowStatus !== "cancelled");
 const invoiceRevision = computed(() => {
   const invoice = props.order.invoice;
   return invoice.revision === 0 ? "Исходный учебный счёт" : `Редакция ${invoice.revision}`;
@@ -74,7 +75,7 @@ const invoiceRevision = computed(() => {
         color="neutral"
         variant="outline"
         icon="i-lucide-pencil-line"
-        label="Изменить заказ"
+        label="Редактировать"
         @click="emit('openEdit')"
       />
     </div>

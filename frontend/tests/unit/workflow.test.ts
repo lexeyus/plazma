@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ORDER_DISPLAY_STATE_SEQUENCE,
+  ORDER_STATE_META,
   draftFromOrder,
   draftTotal,
   getCountSummary,
@@ -98,5 +100,30 @@ describe("workflow presentation helpers", () => {
     expect(validateDraft(rows)).toContain("целым");
     rows[0]!.quantity = Number.NaN;
     expect(validateDraft(rows)).toContain("целым");
+  });
+
+  it("shows an edited offer as sourcing again with a provisional total", () => {
+    const hero = getHeroContent(
+      makeOrder({
+        workflowStatus: "sourcing",
+        offerRevision: 1,
+        pendingCount: 0,
+        notOfferedCount: 1,
+        totalIsFinal: false,
+      }),
+    );
+    expect(hero.title).toBe("Подбираем товары");
+    expect(hero.tag).toBe("Изменения приняты");
+    expect(hero.description).toContain("Изменения приняты");
+    expect(hero.description).toContain("предварительный");
+  });
+
+  it("marks only sourcing and shipped icons as animated", () => {
+    expect(
+      ORDER_DISPLAY_STATE_SEQUENCE.filter((state) => ORDER_STATE_META[state].animated),
+    ).toEqual(["sourcing", "shipped"]);
+    expect(ORDER_STATE_META.payment_processing.label).toBe("Платёж обрабатывается");
+    expect(ORDER_STATE_META.sourcing.label).toBe("Подбираем товары");
+    expect(ORDER_STATE_META.cancelled.label).toBe("Отменено");
   });
 });

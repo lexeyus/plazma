@@ -2,6 +2,7 @@ import type {
   DraftRow,
   EditPayload,
   Order,
+  OrderDisplayState,
   PaymentStatus,
   UiColor,
   WorkflowStatus,
@@ -35,10 +36,62 @@ export const PAYMENT_TONES: Record<PaymentStatus, UiColor> = {
   refunded: "neutral",
 };
 
+export interface OrderStateMeta {
+  label: string;
+  icon: string;
+  tone: UiColor;
+  animated: boolean;
+}
+
+/** Buyer-facing states: payment details refine an unpaid-ready request for lists. */
+export const ORDER_STATE_META: Record<OrderDisplayState, OrderStateMeta> = {
+  received: { label: "Заявка получена", icon: "i-lucide-inbox", tone: "neutral", animated: false },
+  sourcing: { label: "Подбираем товары", icon: "i-lucide-search", tone: "primary", animated: true },
+  clarification: {
+    label: "Нужно уточнение",
+    icon: "i-lucide-message-circle-question-mark",
+    tone: "warning",
+    animated: false,
+  },
+  offer_ready: { label: "Предложение готово", icon: "i-lucide-file-check-2", tone: "primary", animated: false },
+  payment_processing: {
+    label: "Платёж обрабатывается",
+    icon: "i-lucide-hourglass",
+    tone: "info",
+    animated: false,
+  },
+  payment_failed: { label: "Ошибка оплаты", icon: "i-lucide-circle-alert", tone: "error", animated: false },
+  processing: { label: "Заказ в работе", icon: "i-lucide-boxes", tone: "info", animated: false },
+  shipped: { label: "Отгружено", icon: "i-lucide-truck", tone: "success", animated: true },
+  completed: { label: "Завершено", icon: "i-lucide-circle-check-big", tone: "success", animated: false },
+  cancelled: { label: "Отменено", icon: "i-lucide-circle-slash", tone: "neutral", animated: false },
+};
+
+export const ORDER_DISPLAY_STATE_SEQUENCE: OrderDisplayState[] = [
+  "received",
+  "sourcing",
+  "clarification",
+  "offer_ready",
+  "payment_processing",
+  "payment_failed",
+  "processing",
+  "shipped",
+  "completed",
+  "cancelled",
+];
+
+export function getOrderDisplayState(order: Pick<Order, "workflowStatus" | "paymentStatus">): OrderDisplayState {
+  if (order.workflowStatus === "offer_ready") {
+    if (order.paymentStatus === "processing") return "payment_processing";
+    if (order.paymentStatus === "failed") return "payment_failed";
+  }
+  return order.workflowStatus;
+}
+
 export type TimelineState = "done" | "current" | "upcoming";
 
 export interface TimelineStep {
-  key: string;
+  key: OrderDisplayState;
   label: string;
   state: TimelineState;
 }
@@ -94,6 +147,17 @@ export function getHeroContent(order: Order): HeroContent {
     };
   }
   if (status === "sourcing") {
+    if (order.offerRevision > 0) {
+      return {
+        tag: "Изменения приняты",
+        title: "Подбираем товары",
+        description:
+          "Изменения приняты. Заново проверяем наличие и цены по новому составу — итог пока предварительный.",
+        next: "Когда предложение будет готово, вы сможете проверить новый состав и оплатить счёт.",
+        tone: "info",
+        actionRequired: false,
+      };
+    }
     return {
       tag: "Идёт обработка",
       title: "Подбираем товары",

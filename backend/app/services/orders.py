@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-import shutil
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.config import Settings
-from app.domain.scenarios import get_scenario
+from app.domain.demo_states import DemoOrderSpec, build_demo_order_specs
 from app.domain.workflow import can_demo_pay, can_edit_order
 from app.errors import InvoiceError, OrderConflictError, OrderNotFoundError, OrderValidationError
 from app.models import DemoSession, Invoice, Order, OrderItem, utcnow
@@ -17,26 +17,38 @@ from app.schemas import (
     InvoiceOut,
     OrderItemOut,
     OrderOut,
+    OrderPreviewItemOut,
+    OrderSummaryOut,
     PayerOut,
 )
-from app.services.invoices import SEED_STORAGE_KEY, generate_revised_invoice, resolve_invoice_path
+from app.services.invoices import (
+    SEED_STORAGE_KEY,
+    generate_revised_invoice,
+    resolve_invoice_path,
+)
 from app.services.seed import SeedOrder, load_seed
 
 EDITABLE_ITEM_STATUSES = frozenset({"matched", "removed"})
+FINAL_TOTAL_WORKFLOW_STATUSES = frozenset({"offer_ready", "processing", "shipped", "completed"})
 
 
-def _initial_invoice(seed: SeedOrder, order: Order | None = None) -> Invoice:
-    invoice = Invoice(
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _initial_invoice(seed: SeedOrder, created_at: datetime | None = None) -> Invoice:
+    invoice = seed.invoice
+    return Invoice(
         revision=0,
-        number=seed.invoice.number,
-        filename=seed.invoice.filename,
+        number=invoice.number,
+        filename=invoice.filename,
         storage_key=SEED_STORAGE_KEY,
-        is_training=seed.invoice.is_training,
-        note=seed.invoice.note,
+        is_training=invoice.is_training,
+        note=invoice.note,
+        created_at=created_at or utcnow(),
     )
-    if order is not None:
-        invoice.order = order
-    return invoice
 
 
 def _new_item(seed_item, order: Order, status: str | None = None) -> OrderItem:
@@ -55,14 +67,14 @@ def _new_item(seed_item, order: Order, status: str | None = None) -> OrderItem:
     )
 
 
-def build_order_from_seed(seed: SeedOrder, session_id: str, scenario_key: str = "sourcing") -> Order:
+def _build_seed_order(seed: SeedOrder, session_id: str, spec: DemoOrderSpec) -> Order:
+    state = spec.state
     order = Order(
         session_id=session_id,
-        number=seed.number,
-        workflow_status="sourcing",
-        payment_status=seed.payment_status,
+        number=spec.number,
+        workflow_status=state.workflow_status,
+        payment_status=state.payment_status,
         offer_revision=0,
-        demo_scenario=scenario_key,
         currency=seed.currency,
         payer_name=seed.payer.name,
         payer_inn=seed.payer.inn,
@@ -71,36 +83,74 @@ def build_order_from_seed(seed: SeedOrder, session_id: str, scenario_key: str = 
         payer_email=seed.payer.email,
         payer_is_fictional=seed.payer.is_fictional,
         payer_note=seed.payer.note,
+        created_at=spec.created_at,
+        updated_at=spec.created_at,
     )
     for seed_item in seed.items:
-        order.items.append(_new_item(seed_item, order))
-    order.invoices.append(_initial_invoice(seed))
+        status = state.item_10_status if seed_item.position == 10 else seed_item.status
+        _new_item(seed_item, order, status=status)
+    if spec.number == seed.number:
+        order.invoices.append(_initial_invoice(seed, spec.created_at))
     return order
 
 
-def get_or_create_order(db: Session, session_id: str, number: str, settings: Settings) -> Order:
-    """Return the current browser session order, making a fresh sandbox copy once."""
-    session_row = db.get(DemoSession, session_id)
-    order = db.scalar(select(Order).where(Order.session_id == session_id))
-    if order is not None:
-        if order.number != number:
-            raise OrderNotFoundError("Заявка не найдена")
-        if session_row is not None:
-            session_row.last_seen_at = utcnow()
-            db.commit()
-        return order
-
+def _seed_demo_cabinet(db: Session, session_id: str, settings: Settings) -> DemoSession:
     seed = load_seed(settings.seed_dir)
-    if number != seed.number:
-        raise OrderNotFoundError("Заявка не найдена")
+    session_row = db.get(DemoSession, session_id)
     if session_row is None:
         session_row = DemoSession(id=session_id)
         db.add(session_row)
-    order = build_order_from_seed(seed, session_id)
-    db.add(order)
+
+    created: list[tuple[DemoOrderSpec, Order]] = []
+    for spec in build_demo_order_specs(utcnow()):
+        order = _build_seed_order(seed, session_id, spec)
+        db.add(order)
+        created.append((spec, order))
+    db.flush()
+
+    # The source order keeps the supplied PDF byte-for-byte. Every derived
+    # request gets its own training invoice with the matching number and date.
+    for spec, order in created:
+        if spec.number == seed.number:
+            continue
+        invoice = generate_revised_invoice(
+            order,
+            0,
+            settings,
+            invoice_number=f"DEMO-{order.number}",
+            issued_at=spec.created_at,
+        )
+        order.invoices.append(invoice)
+
     db.commit()
-    db.refresh(order)
-    return order
+    db.refresh(session_row)
+    return session_row
+
+
+def ensure_demo_cabinet(db: Session, session_id: str, settings: Settings) -> DemoSession:
+    """Return the isolated session, seeding all training orders exactly once."""
+    session_row = db.get(DemoSession, session_id)
+    has_orders = (
+        session_row is not None
+        and db.scalar(select(Order.id).where(Order.session_id == session_id).limit(1)) is not None
+    )
+    if not has_orders:
+        return _seed_demo_cabinet(db, session_id, settings)
+
+    session_row.last_seen_at = utcnow()
+    db.commit()
+    return session_row
+
+
+def get_session_orders(db: Session, session_id: str, settings: Settings) -> list[Order]:
+    ensure_demo_cabinet(db, session_id, settings)
+    statement = (
+        select(Order)
+        .where(Order.session_id == session_id)
+        .options(selectinload(Order.items), selectinload(Order.invoices))
+        .order_by(Order.created_at.desc(), Order.id.desc())
+    )
+    return list(db.scalars(statement).unique().all())
 
 
 def get_existing_order(db: Session, session_id: str, number: str) -> Order:
@@ -108,6 +158,11 @@ def get_existing_order(db: Session, session_id: str, number: str) -> Order:
     if order is None:
         raise OrderNotFoundError("Заявка не найдена")
     return order
+
+
+def get_session_order(db: Session, session_id: str, number: str, settings: Settings) -> Order:
+    ensure_demo_cabinet(db, session_id, settings)
+    return get_existing_order(db, session_id, number)
 
 
 def current_invoice(order: Order) -> Invoice:
@@ -120,16 +175,41 @@ def invoice_path_for_order(order: Order, settings: Settings) -> Path:
     return resolve_invoice_path(current_invoice(order), settings)
 
 
-def order_to_dto(order: Order) -> OrderOut:
+def _totals(order: Order) -> tuple[list[OrderItem], Counter[str], int]:
     sorted_items = sorted(order.items, key=lambda item: item.position)
     counts = Counter(item.status for item in sorted_items)
-    total_kopecks = 0
+    total_kopecks = sum(
+        (item.unit_price_kopecks or 0) * item.quantity
+        for item in sorted_items
+        if item.status == "matched" and item.unit_price_kopecks is not None
+    )
+    return sorted_items, counts, total_kopecks
+
+
+def _total_is_final(workflow_status: str, counts: Counter[str]) -> bool:
+    return workflow_status in FINAL_TOTAL_WORKFLOW_STATUSES and counts.get("pending", 0) == 0
+
+
+def _invoice_out(order: Order) -> InvoiceOut:
+    invoice = current_invoice(order)
+    return InvoiceOut(
+        number=invoice.number,
+        revision=invoice.revision,
+        filename=invoice.filename,
+        download_url=f"/api/orders/{order.number}/invoice",
+        is_training=invoice.is_training,
+        note=invoice.note,
+        created_at=_as_utc(invoice.created_at),
+    )
+
+
+def order_to_dto(order: Order) -> OrderOut:
+    sorted_items, counts, total_kopecks = _totals(order)
     rows: list[OrderItemOut] = []
     for item in sorted_items:
         line_total = None
         if item.status == "matched" and item.unit_price_kopecks is not None:
             line_total = item.unit_price_kopecks * item.quantity
-            total_kopecks += line_total
         rows.append(
             OrderItemOut(
                 position=item.position,
@@ -146,20 +226,19 @@ def order_to_dto(order: Order) -> OrderOut:
             )
         )
 
-    invoice = current_invoice(order)
     return OrderOut(
         number=order.number,
+        created_at=_as_utc(order.created_at),
         workflow_status=order.workflow_status,
         payment_status=order.payment_status,
         offer_revision=order.offer_revision,
-        demo_scenario=order.demo_scenario,
         total_count=len(sorted_items),
         matched_count=counts.get("matched", 0),
         pending_count=counts.get("pending", 0),
         not_offered_count=counts.get("not_offered", 0),
         removed_count=counts.get("removed", 0),
         total_kopecks=total_kopecks,
-        total_is_final=counts.get("pending", 0) == 0 and order.workflow_status != "cancelled",
+        total_is_final=_total_is_final(order.workflow_status, counts),
         can_edit=can_edit_order(order.workflow_status, order.payment_status),
         can_demo_pay=can_demo_pay(order.workflow_status, order.payment_status),
         payer=PayerOut(
@@ -171,49 +250,36 @@ def order_to_dto(order: Order) -> OrderOut:
             is_fictional=order.payer_is_fictional,
             note=order.payer_note,
         ),
-        invoice=InvoiceOut(
-            number=invoice.number,
-            revision=invoice.revision,
-            filename=invoice.filename,
-            download_url=f"/api/orders/{order.number}/invoice",
-            is_training=invoice.is_training,
-            note=invoice.note,
-        ),
+        invoice=_invoice_out(order),
         items=rows,
     )
 
 
-def _clear_generated_invoices(order: Order, settings: Settings) -> None:
-    directory = settings.data_dir / "invoices" / str(order.id)
-    if directory.exists():
-        shutil.rmtree(directory, ignore_errors=True)
-
-
-def apply_scenario(db: Session, order: Order, key: str, settings: Settings) -> Order:
-    scenario = get_scenario(key)
-    if scenario is None:
-        raise OrderValidationError(f"Неизвестный демо-сценарий: {key}")
-    seed = load_seed(settings.seed_dir)
-
-    _clear_generated_invoices(order, settings)
-    order.items.clear()
-    order.invoices.clear()
-    db.flush()
-
-    order.workflow_status = scenario.workflow_status
-    order.payment_status = scenario.payment_status
-    order.offer_revision = 0
-    order.demo_scenario = scenario.key
-    order.updated_at = utcnow()
-    for seed_item in seed.items:
-        status = seed_item.status
-        if seed_item.position == 10:
-            status = scenario.item_10_status
-        order.items.append(_new_item(seed_item, order, status=status))
-    order.invoices.append(_initial_invoice(seed))
-    db.commit()
-    db.refresh(order)
-    return order
+def order_to_summary(order: Order) -> OrderSummaryOut:
+    sorted_items, counts, total_kopecks = _totals(order)
+    preview = [
+        OrderPreviewItemOut(
+            position=item.position,
+            client_name=item.client_name,
+            image_url=f"/images/products/{item.image_key}.webp",
+        )
+        for item in sorted_items[:5]
+    ]
+    return OrderSummaryOut(
+        number=order.number,
+        created_at=_as_utc(order.created_at),
+        workflow_status=order.workflow_status,
+        payment_status=order.payment_status,
+        total_count=len(sorted_items),
+        matched_count=counts.get("matched", 0),
+        pending_count=counts.get("pending", 0),
+        not_offered_count=counts.get("not_offered", 0),
+        removed_count=counts.get("removed", 0),
+        total_kopecks=total_kopecks,
+        total_is_final=_total_is_final(order.workflow_status, counts),
+        preview_items=preview,
+        invoice=_invoice_out(order),
+    )
 
 
 def apply_order_edit(db: Session, order: Order, payload: EditOrderIn, settings: Settings) -> Order:
@@ -249,15 +315,18 @@ def apply_order_edit(db: Session, order: Order, payload: EditOrderIn, settings: 
     if not changed:
         return order
 
+    # A buyer-requested change returns the request to sourcing so the manager
+    # can check availability and form a new proposal.
+    order.workflow_status = "sourcing"
+    if order.payment_status == "failed":
+        order.payment_status = "unpaid"
     order.offer_revision += 1
-    order.demo_scenario = None
     order.updated_at = utcnow()
     revision = order.offer_revision
     db.flush()
 
     try:
         generated = generate_revised_invoice(order, revision, settings)
-        generated.order = order
         order.invoices.append(generated)
         db.commit()
     except Exception as exc:
@@ -277,7 +346,6 @@ def demo_pay_order(db: Session, order: Order, expected_revision: int) -> Order:
         raise OrderConflictError("Демо-оплата доступна только для готового неоплаченного предложения.")
     order.workflow_status = "processing"
     order.payment_status = "paid"
-    order.demo_scenario = None
     order.updated_at = utcnow()
     db.commit()
     db.refresh(order)

@@ -1,202 +1,290 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import {
+  DEFAULT_PERIOD,
+  buildPeriodOptions,
+  filterOrders,
+  getAvailableStatuses,
+  getStatusCounts,
+  type OrderFilterState,
+} from "~/utils/orderFilters";
+import { pluralizeRu } from "~/utils/money";
 
-const {
-  order,
-  error,
-  pending,
-  refresh,
-  scenarios,
-  applyScenario,
-  saveOrderChanges,
-  demoPay,
-} = await useOrder();
+const route = useRoute();
+const router = useRouter();
+const { orders, error, pending, refresh } = await useOrders();
 
-const demoOpen = ref(false);
-const editorOpen = ref(false);
-const payOpen = ref(false);
 const hydrated = ref(false);
 onMounted(() => {
   hydrated.value = true;
 });
-const currentScenario = computed(() => order.value?.demoScenario ?? null);
+
+const now = new Date();
+const periodOptions = computed(() => buildPeriodOptions(orders.value));
+const statusOptions = computed(() => getAvailableStatuses(orders.value));
+
+function firstQuery(value: unknown): string {
+  if (Array.isArray(value)) return String(value[0] ?? "");
+  return typeof value === "string" ? value : "";
+}
+
+function initialPeriod(): string {
+  const raw = firstQuery(route.query.period);
+  return periodOptions.value.some((option) => option.value === raw) ? raw : DEFAULT_PERIOD;
+}
+
+const requestedStatuses = firstQuery(route.query.status).split(",").filter(Boolean);
+const initialStatuses = statusOptions.value.filter((state) => requestedStatuses.includes(state));
+
+const filters = reactive<OrderFilterState>({
+  statuses: initialStatuses,
+  period: initialPeriod(),
+  hideCancelled: firstQuery(route.query.hideCancelled) === "1",
+});
+
+const filteredOrders = computed(() => filterOrders(orders.value, filters, now));
+const statusCounts = computed(() => getStatusCounts(orders.value, filters, now));
+
+const hasActiveFilters = computed(
+  () => filters.statuses.length > 0 || filters.period !== DEFAULT_PERIOD || filters.hideCancelled,
+);
+
+function resetFilters(): void {
+  filters.statuses = [];
+  filters.period = DEFAULT_PERIOD;
+  filters.hideCancelled = false;
+}
+
+watch(
+  filters,
+  () => {
+    const query = { ...route.query };
+    delete query.status;
+    delete query.period;
+    delete query.hideCancelled;
+    if (filters.statuses.length > 0) query.status = filters.statuses.join(",");
+    if (filters.period !== DEFAULT_PERIOD) query.period = filters.period;
+    if (filters.hideCancelled) query.hideCancelled = "1";
+    void router.replace({ query });
+  },
+  { deep: true },
+);
 
 useHead({
-  title: computed(() => (order.value ? `Заявка № ${order.value.number} — Кабинет покупателя` : "Кабинет покупателя")),
+  title: "Заказы — Кабинет покупателя",
+  meta: [
+    {
+      name: "description",
+      content: "Список заявок покупателя: статусы, товары, суммы и счета.",
+    },
+  ],
 });
 </script>
 
 <template>
-  <div class="app-shell" :data-hydrated="hydrated ? 'true' : 'false'">
-    <a class="skip-link" href="#main-content">Перейти к содержанию</a>
-    <AppHeader @open-demo="demoOpen = true" />
+  <div class="orders-page" :data-hydrated="hydrated ? 'true' : 'false'">
+    <header class="orders-heading rise-in">
+      <p class="eyebrow">Кабинет покупателя</p>
+      <div class="orders-heading__row">
+        <h1>Заказы</h1>
+        <span v-if="orders.length" class="orders-heading__count">
+          {{ orders.length }} {{ pluralizeRu(orders.length, ["заявка", "заявки", "заявок"]) }}
+        </span>
+      </div>
+      <p class="orders-heading__lead">
+        Следите за подбором товаров, проверяйте предложения и скачивайте счета в одном месте.
+      </p>
+    </header>
 
-    <main id="main-content" class="app-container page-main" tabindex="-1">
-      <TrainingNotice />
+    <section v-if="error" class="surface-card load-error" role="alert">
+      <div class="load-error__icon" aria-hidden="true"><UIcon name="i-lucide-cloud-off" /></div>
+      <h2>Не удалось загрузить заказы</h2>
+      <p>Сервис не ответил. Проверьте соединение и попробуйте ещё раз — данные демо-сессии сохранятся.</p>
+      <UButton
+        color="primary"
+        icon="i-lucide-refresh-cw"
+        label="Повторить"
+        :loading="pending"
+        @click="refresh()"
+      />
+    </section>
 
-      <section v-if="error" class="surface-card load-error" role="alert">
-        <div class="load-error__icon" aria-hidden="true"><UIcon name="i-lucide-cloud-off" /></div>
-        <p class="eyebrow">Заявка № 853933</p>
-        <h1>Не удалось загрузить заявку</h1>
-        <p>Сервис не ответил. Проверьте соединение и попробуйте ещё раз — данные демо-сессии сохранятся.</p>
+    <template v-else>
+      <OrdersFilterBar
+        v-model:statuses="filters.statuses"
+        v-model:period="filters.period"
+        v-model:hide-cancelled="filters.hideCancelled"
+        :status-options="statusOptions"
+        :period-options="periodOptions"
+        :status-counts="statusCounts"
+        :visible-count="filteredOrders.length"
+        :total-count="orders.length"
+      />
+
+      <div v-if="filteredOrders.length" class="orders-grid" aria-label="Список заказов">
+        <OrderCard v-for="order in filteredOrders" :key="order.number" :order="order" />
+      </div>
+
+      <section v-else-if="orders.length" class="surface-card empty-state" aria-live="polite">
+        <span class="empty-state__icon" aria-hidden="true"><UIcon name="i-lucide-search-x" /></span>
+        <h2>По выбранным фильтрам заявок нет</h2>
+        <p>Измените статус или период. Все отменённые заявки можно снова показать, выключив переключатель.</p>
         <UButton
+          v-if="hasActiveFilters"
           color="primary"
-          icon="i-lucide-refresh-cw"
-          label="Повторить"
-          :loading="pending"
-          @click="refresh()"
+          icon="i-lucide-rotate-ccw"
+          label="Сбросить фильтры"
+          @click="resetFilters"
         />
       </section>
 
-      <template v-else-if="order">
-        <header class="page-heading rise-in">
-          <p class="eyebrow">Кабинет покупателя</p>
-          <div class="page-heading__row">
-            <h1>Заявка <span class="page-heading__number">№ {{ order.number }}</span></h1>
-            <UBadge
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-shield-check"
-              label="Учебные данные"
-            />
-          </div>
-          <p class="page-heading__lead">
-            Здесь видно, что уже сделано, что происходит сейчас и что будет дальше.
-          </p>
-        </header>
-
-        <OrderHero :order="order" @open-edit="editorOpen = true" @open-pay="payOpen = true" />
-        <StatusTimeline :order="order" />
-
-        <div class="order-layout">
-          <div class="order-layout__main">
-            <OrderItems :order="order" />
-          </div>
-          <aside class="order-layout__aside" aria-label="Итог, оплата и реквизиты">
-            <OrderSummary :order="order" @open-edit="editorOpen = true" @open-pay="payOpen = true" />
-            <PayerCard :payer="order.payer" />
-          </aside>
-        </div>
-      </template>
-
-      <div v-else class="loading-block" aria-live="polite">
+      <div v-else-if="pending" class="loading-block" aria-live="polite">
         <UIcon name="i-lucide-loader-circle" class="loading-block__spinner" aria-hidden="true" />
-        <span>Загружаем заявку…</span>
+        <span>Загружаем заказы…</span>
       </div>
-    </main>
 
-    <footer class="app-container site-footer">
-      <p>
-        Учебный прототип кабинета покупателя. Реквизиты, товары и документы вымышлены — не для реальных платежей.
-      </p>
-      <a href="#main-content">Наверх ↑</a>
-    </footer>
-
-    <OrderEditDrawer
-      v-if="order"
-      v-model:open="editorOpen"
-      :order="order"
-      :save="saveOrderChanges"
-    />
-    <DemoPanel
-      v-model:open="demoOpen"
-      :scenarios="scenarios"
-      :current-scenario="currentScenario"
-      :apply="applyScenario"
-    />
-    <DemoPayModal v-if="order" v-model:open="payOpen" :order="order" :pay="demoPay" />
+      <section v-else class="surface-card empty-state">
+        <h2>Заказов пока нет</h2>
+        <p>Новые заявки появятся здесь.</p>
+      </section>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.app-shell {
-  min-height: 100vh;
-  padding-bottom: 26px;
+.orders-page {
+  min-width: 0;
 }
 
-.skip-link {
-  position: fixed;
-  top: -80px;
-  left: 16px;
-  z-index: 100;
-  padding: 10px 14px;
-  border-radius: 10px;
-  color: #fff;
-  background: var(--brand-strong);
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
+.orders-heading {
+  padding-top: 24px;
 }
 
-.skip-link:focus {
-  top: 12px;
-}
-
-.page-main {
-  padding-top: 0;
-  padding-bottom: 36px;
-}
-
-.page-main:focus {
-  outline: none;
-}
-
-.page-heading {
-  padding-top: 30px;
-}
-
-.page-heading__row {
+.orders-heading__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 18px;
+  align-items: baseline;
+  gap: 8px 16px;
   margin-top: 5px;
 }
 
-.page-heading h1 {
+.orders-heading h1 {
   margin: 0;
   color: var(--text-strong);
-  font-size: clamp(2rem, 4.4vw, 3.05rem);
+  font-size: clamp(2.15rem, 4.8vw, 3.35rem);
   font-weight: 680;
-  letter-spacing: -0.047em;
-  line-height: 1.08;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
 }
 
-.page-heading__number {
-  color: var(--text-muted);
-  font-weight: 540;
+.orders-heading__count {
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  font-weight: 560;
+  white-space: nowrap;
 }
 
-.page-heading__lead {
+.orders-heading__lead {
+  max-width: 62ch;
   margin: 10px 0 0;
   color: var(--text-muted);
   font-size: 0.97rem;
   line-height: 1.55;
 }
 
-.order-layout {
+.orders-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 356px;
-  align-items: start;
-  gap: 24px;
-  margin-top: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr));
+  gap: 16px;
+  margin-top: 18px;
 }
 
-.order-layout__main,
-.order-layout__aside {
-  min-width: 0;
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 18px;
+  padding: 31px;
 }
 
-.order-layout__aside {
-  align-self: stretch;
+.empty-state__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--brand-strong);
+  background: var(--brand-soft);
+}
+
+.empty-state__icon :deep(svg) {
+  width: 21px;
+  height: 21px;
+}
+
+.empty-state h2 {
+  margin: 3px 0 0;
+  color: var(--text-strong);
+  font-size: 1.26rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.empty-state p {
+  max-width: 54ch;
+  margin: 0 0 7px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 650px;
+  margin-top: 28px;
+  padding: 30px;
+}
+
+.load-error__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--brand-strong);
+  background: var(--brand-soft);
+}
+
+.load-error__icon :deep(svg) {
+  width: 22px;
+  height: 22px;
+}
+
+.load-error h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.46rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.load-error p {
+  margin: 0 0 7px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .loading-block {
   display: flex;
+  min-height: 32vh;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 46vh;
   color: var(--text-muted);
   font-size: 0.95rem;
 }
@@ -207,116 +295,31 @@ useHead({
   animation: spin 850ms linear infinite;
 }
 
-.load-error {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: 650px;
-  margin: 44px auto 0;
-  padding: 34px;
-}
-
-.load-error__icon {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  place-items: center;
-  border-radius: 14px;
-  color: var(--brand-strong);
-  background: var(--brand-soft);
-}
-
-.load-error__icon :deep(svg) {
-  width: 24px;
-  height: 24px;
-}
-
-.load-error h1 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 1.7rem;
-  font-weight: 660;
-  letter-spacing: -0.03em;
-}
-
-.load-error p:not(.eyebrow) {
-  margin: 0 0 8px;
-  color: var(--text-muted);
-  font-size: 0.92rem;
-}
-
-.site-footer {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  padding-top: 22px;
-  border-top: 1px solid var(--line);
-  color: var(--text-faint);
-  font-size: 0.73rem;
-  line-height: 1.5;
-}
-
-.site-footer p {
-  max-width: 760px;
-  margin: 0;
-}
-
-.site-footer a {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.site-footer a:hover {
-  color: var(--brand-strong);
-}
-
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-@media (max-width: 980px) {
-  .order-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    margin-top: 18px;
-  }
-
-  .order-layout__aside {
-    order: -1;
-  }
-
-  .order-layout__main :deep(.items-section) {
-    margin-top: 26px;
-  }
-}
-
 @media (max-width: 640px) {
-  .page-heading {
-    padding-top: 23px;
+  .orders-heading {
+    padding-top: 18px;
   }
 
-  .page-heading__row {
-    align-items: flex-start;
-    gap: 10px 14px;
-  }
-
-  .page-heading__lead {
+  .orders-heading__lead {
     margin-top: 8px;
     font-size: 0.9rem;
   }
 
-  .site-footer {
-    flex-direction: column;
-    gap: 9px;
+  .orders-grid {
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .empty-state {
+    padding: 24px 20px;
   }
 
   .load-error {
-    margin-top: 24px;
-    padding: 25px 21px;
+    padding: 24px 20px;
   }
 }
 </style>

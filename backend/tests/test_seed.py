@@ -1,4 +1,7 @@
+from datetime import UTC, datetime, timedelta
+
 from app.config import DEFAULT_SEED_DIR
+from app.domain.demo_states import build_demo_order_specs
 from app.services.seed import load_seed
 
 
@@ -23,3 +26,30 @@ def test_seed_matches_supplied_totals_and_counts() -> None:
     assert pending.position == 10
     assert pending.quantity == 4
     assert pending.unit == "шт."
+
+
+def test_demo_order_specs_cover_states_and_years() -> None:
+    now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+    specs = build_demo_order_specs(now)
+
+    assert len(specs) == 18
+    assert len({spec.number for spec in specs}) == 18
+    assert specs[0].number == "853933"
+    assert specs[0].state.key == "sourcing"
+    assert specs[0].created_at == now - timedelta(days=2)
+
+    recent = [spec for spec in specs if spec.created_at > now - timedelta(days=365)]
+    assert [spec.state.key for spec in recent] == [
+        "sourcing",
+        "offer_ready",
+        "payment_processing",
+        "shipped",
+        "clarification",
+        "processing",
+        "completed",
+        "cancelled",
+    ]
+    by_year = {}
+    for spec in specs:
+        by_year[spec.created_at.year] = by_year.get(spec.created_at.year, 0) + 1
+    assert by_year == {2026: 8, 2025: 4, 2024: 4, 2023: 2}

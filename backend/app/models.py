@@ -19,23 +19,19 @@ class DemoSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    order: Mapped[Order | None] = relationship(
-        back_populates="session", uselist=False, cascade="all, delete-orphan"
-    )
+    orders: Mapped[list[Order]] = relationship(back_populates="session", cascade="all, delete-orphan")
 
 
 class Order(Base):
     __tablename__ = "orders"
+    __table_args__ = (UniqueConstraint("session_id", "number", name="uq_order_session_number"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    session_id: Mapped[str] = mapped_column(
-        ForeignKey("demo_sessions.id", ondelete="CASCADE"), unique=True, index=True
-    )
+    session_id: Mapped[str] = mapped_column(ForeignKey("demo_sessions.id", ondelete="CASCADE"), index=True)
     number: Mapped[str] = mapped_column(String(32), index=True)
     workflow_status: Mapped[str] = mapped_column(String(32))
     payment_status: Mapped[str] = mapped_column(String(32))
     offer_revision: Mapped[int] = mapped_column(Integer, default=0)
-    demo_scenario: Mapped[str | None] = mapped_column(String(64), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
 
     payer_name: Mapped[str] = mapped_column(String(255))
@@ -49,7 +45,7 @@ class Order(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    session: Mapped[DemoSession] = relationship(back_populates="order")
+    session: Mapped[DemoSession] = relationship(back_populates="orders")
     items: Mapped[list[OrderItem]] = relationship(
         back_populates="order",
         cascade="all, delete-orphan",

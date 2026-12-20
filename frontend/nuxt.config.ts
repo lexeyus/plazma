@@ -34,14 +34,14 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: "ru" },
-      title: "Заявка № 853933 — Кабинет покупателя",
+      title: "Заказы — Кабинет покупателя",
       meta: [
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         { name: "theme-color", content: "#1D7AFC" },
         { name: "robots", content: "noindex, nofollow" },
         {
           name: "description",
-          content: "Учебный прототип кабинета покупателя: статус заявки, предложение и счёт.",
+          content: "Учебный прототип кабинета покупателя: список заявок, статусы, предложения и счета.",
         },
       ],
       link: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],

@@ -5,18 +5,28 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_session_id, get_settings_dep
 from app.config import Settings
 from app.errors import InvoiceError
-from app.schemas import DemoPayIn, EditOrderIn, OrderOut
+from app.schemas import DemoPayIn, EditOrderIn, OrderOut, OrderSummaryOut
 from app.services.invoices import resolve_invoice_path
 from app.services.orders import (
     apply_order_edit,
     current_invoice,
     demo_pay_order,
-    get_existing_order,
-    get_or_create_order,
+    get_session_order,
+    get_session_orders,
     order_to_dto,
+    order_to_summary,
 )
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
+
+
+@router.get("", response_model=list[OrderSummaryOut])
+def list_orders(
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    session_id: str = Depends(get_session_id),
+) -> list[OrderSummaryOut]:
+    return [order_to_summary(order) for order in get_session_orders(db, session_id, settings)]
 
 
 @router.get("/{number}", response_model=OrderOut)
@@ -26,7 +36,7 @@ def read_order(
     settings: Settings = Depends(get_settings_dep),
     session_id: str = Depends(get_session_id),
 ) -> OrderOut:
-    order = get_or_create_order(db, session_id, number, settings)
+    order = get_session_order(db, session_id, number, settings)
     return order_to_dto(order)
 
 
@@ -38,7 +48,7 @@ def edit_order_items(
     settings: Settings = Depends(get_settings_dep),
     session_id: str = Depends(get_session_id),
 ) -> OrderOut:
-    order = get_existing_order(db, session_id, number)
+    order = get_session_order(db, session_id, number, settings)
     return order_to_dto(apply_order_edit(db, order, payload, settings))
 
 
@@ -47,9 +57,10 @@ def demo_pay(
     number: str,
     payload: DemoPayIn,
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
     session_id: str = Depends(get_session_id),
 ) -> OrderOut:
-    order = get_existing_order(db, session_id, number)
+    order = get_session_order(db, session_id, number, settings)
     return order_to_dto(demo_pay_order(db, order, payload.expected_revision))
 
 
@@ -60,7 +71,7 @@ def download_invoice(
     settings: Settings = Depends(get_settings_dep),
     session_id: str = Depends(get_session_id),
 ) -> FileResponse:
-    order = get_existing_order(db, session_id, number)
+    order = get_session_order(db, session_id, number, settings)
     invoice = current_invoice(order)
     path = resolve_invoice_path(invoice, settings)
     if not path.is_file():

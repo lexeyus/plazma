@@ -1,4 +1,4 @@
-import type { Order, OrderItem } from "../../app/types/order";
+import type { InvoiceInfo, Order, OrderItem, OrderSummary } from "../../app/types/order";
 
 export function makeOrder(overrides: Partial<Order> = {}): Order {
   const items: OrderItem[] = [
@@ -45,10 +45,10 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
 
   return {
     number: "853933",
+    createdAt: "2026-12-18T10:00:00+00:00",
     workflowStatus: "sourcing",
     paymentStatus: "unpaid",
     offerRevision: 0,
-    demoScenario: "sourcing",
     totalCount: 3,
     matchedCount: 2,
     pendingCount: 1,
@@ -74,8 +74,45 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
       downloadUrl: "/api/orders/853933/invoice",
       isTraining: true,
       note: "Учебный счёт. Не для реальных платежей.",
+      createdAt: "2026-12-18T10:00:00+00:00",
     },
     items,
+    ...overrides,
+  };
+}
+
+export function makeInvoice(overrides: Partial<InvoiceInfo> = {}): InvoiceInfo {
+  return {
+    number: "DEMO-853933",
+    revision: 0,
+    filename: "invoice-demo.pdf",
+    downloadUrl: "/api/orders/853933/invoice",
+    isTraining: true,
+    note: "Учебный счёт. Не для реальных платежей.",
+    createdAt: "2026-12-18T10:00:00+00:00",
+    ...overrides,
+  };
+}
+
+export function makeSummary(
+  overrides: Partial<OrderSummary> & Pick<OrderSummary, "number" | "createdAt">,
+): OrderSummary {
+  return {
+    workflowStatus: "sourcing",
+    paymentStatus: "unpaid",
+    totalCount: 10,
+    matchedCount: 9,
+    pendingCount: 1,
+    notOfferedCount: 0,
+    removedCount: 0,
+    totalKopecks: 13_178_600,
+    totalIsFinal: false,
+    previewItems: [1, 2, 3, 4, 5].map((position) => ({
+      position,
+      clientName: `Товар ${position}`,
+      imageUrl: `/images/products/item-${position}.webp`,
+    })),
+    invoice: makeInvoice(),
     ...overrides,
   };
 }

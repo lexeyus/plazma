@@ -1,11 +1,7 @@
-<script setup lang="ts">
-const emit = defineEmits<{ openDemo: [] }>();
-</script>
-
 <template>
   <header class="site-header">
-    <div class="app-container site-header__inner">
-      <a class="brand" href="/" aria-label="Кабинет покупателя — к заявке">
+    <div class="cabinet-container site-header__inner">
+      <NuxtLink class="brand" to="/" aria-label="Кабинет покупателя — к заказам">
         <span class="brand__mark" aria-hidden="true">
           <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M8 11.5 16 7l8 4.5v9L16 25l-8-4.5v-9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
@@ -16,30 +12,9 @@ const emit = defineEmits<{ openDemo: [] }>();
           <span class="brand__name">Кабинет покупателя</span>
           <span class="brand__sub">учебный прототип</span>
         </span>
-      </a>
+      </NuxtLink>
 
-      <div class="site-header__side">
-        <nav class="site-header__nav" aria-label="Разделы заявки">
-          <a class="site-nav__link" href="#items">Состав заявки</a>
-          <a class="site-nav__link" href="#payment">Оплата и счёт</a>
-        </nav>
-        <UButton
-          class="demo-button demo-button--wide"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-sliders-horizontal"
-          label="Демо-состояния"
-          @click="emit('openDemo')"
-        />
-        <UButton
-          class="demo-button demo-button--compact"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-sliders-horizontal"
-          aria-label="Открыть демо-состояния"
-          @click="emit('openDemo')"
-        />
-      </div>
+      <AppUserButton />
     </div>
   </header>
 </template>
@@ -106,40 +81,6 @@ const emit = defineEmits<{ openDemo: [] }>();
   font-weight: 500;
 }
 
-.site-header__side {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.site-header__nav {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-}
-
-.site-nav__link {
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 550;
-  text-decoration: none;
-  transition: color 140ms ease;
-}
-
-.site-nav__link:hover {
-  color: var(--brand-strong);
-}
-
-.demo-button--compact {
-  display: none;
-}
-
-@media (max-width: 900px) {
-  .site-header__nav {
-    display: none;
-  }
-}
-
 @media (max-width: 620px) {
   .site-header__inner {
     min-height: 64px;
@@ -167,14 +108,6 @@ const emit = defineEmits<{ openDemo: [] }>();
 
   .brand__sub {
     display: none;
-  }
-
-  .demo-button--wide {
-    display: none;
-  }
-
-  .demo-button--compact {
-    display: inline-flex;
   }
 }
 </style>

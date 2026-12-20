@@ -10,6 +10,8 @@ export type WorkflowStatus =
 
 export type PaymentStatus = "unpaid" | "processing" | "paid" | "failed" | "refunded";
 
+export type OrderDisplayState = WorkflowStatus | "payment_processing" | "payment_failed";
+
 export type ItemStatus = "matched" | "pending" | "not_offered" | "removed";
 
 export interface Payer {
@@ -29,6 +31,7 @@ export interface InvoiceInfo {
   downloadUrl: string;
   isTraining: boolean;
   note: string;
+  createdAt: string;
 }
 
 export interface OrderItem {
@@ -47,10 +50,10 @@ export interface OrderItem {
 
 export interface Order {
   number: string;
+  createdAt: string;
   workflowStatus: WorkflowStatus;
   paymentStatus: PaymentStatus;
   offerRevision: number;
-  demoScenario: string | null;
   totalCount: number;
   matchedCount: number;
   pendingCount: number;
@@ -65,10 +68,32 @@ export interface Order {
   items: OrderItem[];
 }
 
-export interface DemoScenario {
-  key: string;
-  title: string;
-  description: string;
+export interface OrderPreviewItem {
+  position: number;
+  clientName: string;
+  imageUrl: string;
+}
+
+export interface OrderSummary {
+  number: string;
+  createdAt: string;
+  workflowStatus: WorkflowStatus;
+  paymentStatus: PaymentStatus;
+  totalCount: number;
+  matchedCount: number;
+  pendingCount: number;
+  notOfferedCount: number;
+  removedCount: number;
+  totalKopecks: number;
+  totalIsFinal: boolean;
+  previewItems: OrderPreviewItem[];
+  invoice: InvoiceInfo;
+}
+
+export interface Profile {
+  name: string;
+  email: string;
+  inn: string;
 }
 
 export interface EditItemPayload {

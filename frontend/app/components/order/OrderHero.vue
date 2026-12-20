@@ -48,11 +48,8 @@ const calmHint = computed(() => {
   <section class="order-hero surface-card rise-in" :data-tone="hero.tone" aria-labelledby="status-title">
     <div class="order-hero__copy">
       <div class="order-hero__topline">
-        <span class="status-chip">
-          <span class="status-chip__dot" aria-hidden="true" />
-          {{ hero.tag }}
-        </span>
-        <span v-if="order.demoScenario" class="meta-chip">Демо-состояние</span>
+        <OrderStatusBadge :order="order" />
+        <span v-if="hero.actionRequired" class="meta-chip">{{ hero.tag }}</span>
         <span v-if="order.offerRevision > 0" class="meta-chip meta-chip--revised">
           Изменено вами · редакция {{ order.offerRevision }}
         </span>
@@ -74,7 +71,7 @@ const calmHint = computed(() => {
           variant="outline"
           size="lg"
           icon="i-lucide-pencil-line"
-          label="Изменить заказ"
+          label="Редактировать"
           @click="emit('openEdit')"
         />
       </div>
@@ -173,7 +170,6 @@ const calmHint = computed(() => {
   gap: 8px;
 }
 
-.status-chip,
 .meta-chip {
   display: inline-flex;
   align-items: center;
@@ -187,15 +183,6 @@ const calmHint = computed(() => {
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1.25;
-}
-
-.status-chip__dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--hero-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero-accent) 14%, transparent);
 }
 
 .meta-chip--revised {

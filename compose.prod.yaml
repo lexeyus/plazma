@@ -10,7 +10,6 @@ services:
       APP_ENV: production
       DATABASE_PATH: /data/app.db
       DATA_DIR: /data
-      DEMO_MODE: "true"
     volumes:
       - sqlite_data:/data
     expose:

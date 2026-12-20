@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.api.routes import demo, health, orders
+from app.api.routes import health, orders, profile
 from app.config import Settings
 from app.db import init_db, make_engine, make_session_factory
 from app.errors import AppError
@@ -28,7 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
-        description="Учебный прототип кабинета покупателя: заявка, статусы, изменение до оплаты и счёт.",
+        description="Учебный прототип кабинета покупателя: заявки, статусы, счета и правки.",
         lifespan=lifespan,
         docs_url="/api/docs",
         redoc_url=None,
@@ -48,7 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(orders.router)
-    app.include_router(demo.router)
+    app.include_router(profile.router)
     return app
 
 

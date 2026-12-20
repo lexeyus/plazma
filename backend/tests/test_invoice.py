@@ -6,7 +6,7 @@ import io
 from pypdf import PdfReader
 
 from app.config import DEFAULT_SEED_DIR
-from tests.helpers import apply_scenario, make_edit_payload, read_order
+from tests.helpers import make_edit_payload, order_in_state, read_order
 
 
 def _extract_pdf_text(content: bytes) -> str:
@@ -27,10 +27,24 @@ def test_initial_invoice_is_original_pdf(client) -> None:
     assert hashlib.sha256(response.content).hexdigest() == hashlib.sha256(original).hexdigest()
 
 
+def test_derived_orders_have_their_own_invoices(client) -> None:
+    orders = client.get("/api/orders").json()
+    derived = next(item for item in orders if item["number"] == "853932")
+    assert derived["invoice"]["number"] == "DEMO-853932"
+    response = client.get(derived["invoice"]["downloadUrl"])
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF-")
+    text = _extract_pdf_text(response.content)
+    assert "DEMO-853932" in text
+    assert "853932" in text
+    original = (DEFAULT_SEED_DIR / "invoice-demo.pdf").read_bytes()
+    assert response.content != original
+
+
 def test_edited_invoice_contains_new_quantity_and_total(client) -> None:
-    offer = apply_scenario(client, "offer_ready")
+    offer = order_in_state(client, "offer_ready")
     edited = client.patch(
-        "/api/orders/853933/items",
+        f"/api/orders/{offer['number']}/items",
         json=make_edit_payload(offer, {1: {"quantity": 10}}),
     )
     assert edited.status_code == 200, edited.text
@@ -52,13 +66,13 @@ def test_edited_invoice_contains_new_quantity_and_total(client) -> None:
 
 
 def test_edited_invoice_reflects_removed_line(client) -> None:
-    offer = apply_scenario(client, "offer_ready")
+    offer = order_in_state(client, "offer_ready")
     edited = client.patch(
-        "/api/orders/853933/items",
+        f"/api/orders/{offer['number']}/items",
         json=make_edit_payload(offer, {1: {"included": False}}),
     )
     assert edited.status_code == 200, edited.text
-    content = client.get("/api/orders/853933/invoice").content
+    content = client.get(f"/api/orders/{offer['number']}/invoice").content
     text = _extract_pdf_text(content)
     assert "исключена покупателем" in text
     assert "1 630 400,00" not in text

@@ -2,6 +2,19 @@ from __future__ import annotations
 
 from typing import Any
 
+SOURCE_NUMBER = "853933"
+
+STATE_MATCHERS: dict[str, tuple[str, str]] = {
+    "sourcing": ("sourcing", "unpaid"),
+    "clarification": ("clarification", "unpaid"),
+    "offer_ready": ("offer_ready", "unpaid"),
+    "payment_processing": ("offer_ready", "processing"),
+    "processing": ("processing", "paid"),
+    "shipped": ("shipped", "paid"),
+    "completed": ("completed", "paid"),
+    "cancelled": ("cancelled", "unpaid"),
+}
+
 
 def make_edit_payload(
     order: dict[str, Any], changes: dict[int, dict[str, Any]] | None = None
@@ -23,13 +36,24 @@ def make_edit_payload(
     return {"expectedRevision": order["offerRevision"], "items": items}
 
 
-def read_order(client) -> dict[str, Any]:
-    response = client.get("/api/orders/853933")
+def read_orders(client) -> list[dict[str, Any]]:
+    response = client.get("/api/orders")
     assert response.status_code == 200, response.text
     return response.json()
 
 
-def apply_scenario(client, key: str) -> dict[str, Any]:
-    response = client.post("/api/demo/scenarios/apply", json={"key": key})
+def read_order(client, number: str = SOURCE_NUMBER) -> dict[str, Any]:
+    response = client.get(f"/api/orders/{number}")
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def order_in_state(client, state_key: str) -> dict[str, Any]:
+    workflow_status, payment_status = STATE_MATCHERS[state_key]
+    matches = [
+        summary
+        for summary in read_orders(client)
+        if summary["workflowStatus"] == workflow_status and summary["paymentStatus"] == payment_status
+    ]
+    assert matches, f"Нет заявки в состоянии {state_key}"
+    return read_order(client, matches[0]["number"])

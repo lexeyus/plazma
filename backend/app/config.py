@@ -14,7 +14,6 @@ class Settings(BaseSettings):
     seed_dir: Path = DEFAULT_SEED_DIR
     session_cookie_name: str = "buyer_demo_session"
     session_cookie_max_age: int = 60 * 60 * 24 * 30
-    demo_mode: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",

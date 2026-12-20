@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
@@ -47,14 +49,37 @@ class InvoiceOut(ApiModel):
     download_url: str
     is_training: bool
     note: str
+    created_at: datetime
+
+
+class OrderPreviewItemOut(ApiModel):
+    position: int
+    client_name: str
+    image_url: str
+
+
+class OrderSummaryOut(ApiModel):
+    number: str
+    created_at: datetime
+    workflow_status: str
+    payment_status: str
+    total_count: int
+    matched_count: int
+    pending_count: int
+    not_offered_count: int
+    removed_count: int
+    total_kopecks: int
+    total_is_final: bool
+    preview_items: list[OrderPreviewItemOut]
+    invoice: InvoiceOut
 
 
 class OrderOut(ApiModel):
     number: str
+    created_at: datetime
     workflow_status: str
     payment_status: str
     offer_revision: int
-    demo_scenario: str | None
     total_count: int
     matched_count: int
     pending_count: int
@@ -69,10 +94,10 @@ class OrderOut(ApiModel):
     items: list[OrderItemOut]
 
 
-class ScenarioOut(ApiModel):
-    key: str
-    title: str
-    description: str
+class ProfileOut(ApiModel):
+    name: str
+    email: str
+    inn: str
 
 
 class EditItemIn(StrictApiModel):
@@ -105,7 +130,3 @@ class EditOrderIn(StrictApiModel):
 
 class DemoPayIn(StrictApiModel):
     expected_revision: int = Field(ge=0)
-
-
-class ApplyScenarioIn(StrictApiModel):
-    key: str = Field(min_length=1, max_length=64)

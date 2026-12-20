@@ -32,7 +32,7 @@ const hero = computed(() => getHeroContent(props.order));
       >
         <span class="timeline__marker" aria-hidden="true">
           <UIcon v-if="step.state === 'done'" name="i-lucide-check" />
-          <span v-else-if="step.state === 'current'" class="timeline__dot" />
+          <OrderStatusIcon v-else-if="step.state === 'current'" :state="step.key" />
           <template v-else>{{ index + 1 }}</template>
         </span>
         <span class="timeline__label">{{ step.label }}</span>
@@ -150,13 +150,6 @@ const hero = computed(() => getHeroContent(props.order));
   border-color: var(--warning);
   color: var(--warning);
   box-shadow: 0 0 0 5px rgba(165, 81, 7, 0.1);
-}
-
-.timeline__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 .timeline__label {

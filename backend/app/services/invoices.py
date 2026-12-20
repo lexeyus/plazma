@@ -57,12 +57,20 @@ def resolve_invoice_path(invoice: Invoice, settings: Settings) -> Path:
     return settings.data_dir / invoice.storage_key
 
 
-def generate_revised_invoice(order: Order, revision: int, settings: Settings) -> Invoice:
+def generate_revised_invoice(
+    order: Order,
+    revision: int,
+    settings: Settings,
+    *,
+    invoice_number: str | None = None,
+    issued_at: datetime | None = None,
+) -> Invoice:
     """Create a new training invoice PDF for the current order state."""
     _register_fonts()
     previous = max(order.invoices, key=lambda item: item.revision) if order.invoices else None
-    number = previous.number if previous else "DEMO-853933"
+    number = invoice_number or (previous.number if previous else f"DEMO-{order.number}")
     note = previous.note if previous else "Учебный счёт. Не для реальных платежей."
+    issued_at = issued_at or datetime.now(UTC)
     safe_number = number.replace("/", "-").replace(" ", "-")
     filename = f"invoice-{safe_number}-r{revision}.pdf"
     storage_key = f"invoices/{order.id}/revision-{revision}.pdf"
@@ -213,11 +221,11 @@ def generate_revised_invoice(order: Order, revision: int, settings: Settings) ->
         )
     )
     story.append(Spacer(1, 8))
-    generated_date = datetime.now(UTC).strftime("%d.%m.%Y")
+    generated_date = issued_at.strftime("%d.%m.%Y")
+    reason = "по изменённому заказу" if revision else "по заказу"
     story.append(
         _p(
-            f"Документ сформирован автоматически по изменённому заказу · {generated_date} · "
-            f"Редакция {revision}",
+            f"Документ сформирован автоматически {reason} · {generated_date} · Редакция {revision}",
             small_style,
         )
     )
@@ -249,4 +257,5 @@ def generate_revised_invoice(order: Order, revision: int, settings: Settings) ->
         storage_key=storage_key,
         is_training=True,
         note=note,
+        created_at=issued_at,
     )
