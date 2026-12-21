@@ -12,18 +12,18 @@ const meta = computed(() => ORDER_STATE_META[state.value]);
     :color="meta.tone"
     variant="soft"
     size="md"
-    class="gap-2 py-1.5 ps-1.5 pe-2.5 text-xs leading-none whitespace-normal"
+    class="shrink-0 gap-2 py-1.5 ps-1.5 pe-2.5 text-xs leading-none whitespace-nowrap max-sm:gap-0 max-sm:px-2 max-sm:py-1 max-sm:text-[11px] max-sm:leading-4"
     :data-state="state"
     data-testid="status-badge"
   >
     <template #leading>
       <span
-        class="grid size-7 flex-none place-items-center rounded-lg border border-current/15 bg-current/10"
+        class="grid size-7 flex-none place-items-center rounded-lg border border-current/15 bg-current/10 max-sm:hidden"
         aria-hidden="true"
       >
         <OrderStatusIcon :state="state" class="size-4" />
       </span>
     </template>
-    <span class="min-w-0 wrap-anywhere">{{ meta.label }}</span>
+    <span>{{ meta.label }}</span>
   </UBadge>
 </template>

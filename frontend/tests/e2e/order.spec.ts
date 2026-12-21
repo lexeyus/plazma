@@ -44,6 +44,24 @@ function card(page: Page, number: string) {
     .filter({ has: page.locator('[data-testid=order-card-number]', { hasText: number }) });
 }
 
+
+async function expectStatusBadgesFitTopRight(page: Page): Promise<void> {
+  const cards = page.locator("[data-testid=order-card]");
+  for (const cardNode of await cards.all()) {
+    const cardBox = await cardNode.boundingBox();
+    const badgeBox = await cardNode.getByTestId("status-badge").boundingBox();
+    const numberBox = await cardNode.getByTestId("order-card-number").boundingBox();
+    expect(cardBox && badgeBox && numberBox).toBeTruthy();
+    expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 0.5);
+    const rightGap = cardBox!.x + cardBox!.width - (badgeBox!.x + badgeBox!.width);
+    expect(rightGap).toBeGreaterThanOrEqual(0);
+    expect(rightGap).toBeLessThan(30);
+    expect(badgeBox!.y - cardBox!.y).toBeLessThan(60);
+    expect(Math.abs(badgeBox!.y - numberBox!.y)).toBeLessThan(24);
+  }
+  await expect(page.locator("[data-testid=order-card-arrow]:visible")).toHaveCount(0);
+}
+
 async function openStatusPopover(page: Page): Promise<void> {
   await page.getByTestId("status-filter-button").click();
   await expect(page.getByRole("checkbox", { name: /Отгружено/ })).toBeVisible();
@@ -85,6 +103,7 @@ test("orders landing: eight states, five photos and animated status glyphs", asy
   await expect(page.getByRole("button", { name: "Демо-состояния" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Состав заявки" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Разделы кабинета" }).getByRole("link")).toHaveCount(2);
+  await expect(page.getByTestId("order-card-arrow").first()).toBeVisible();
 
   await expect(card(page, "853932").locator("[data-testid=order-card-count]")).toHaveText("9/10 товаров обработано");
   await expect(card(page, "853931").locator("[data-testid=order-card-count]")).toHaveText("9/10 товаров обработано");
@@ -466,6 +485,7 @@ test.describe("mobile 390px", () => {
     void consoleErrors;
     await gotoList(page);
     await expect(page.locator("[data-testid=order-card]")).toHaveCount(8);
+    await expectStatusBadgesFitTopRight(page);
     for (const node of await page.locator("[data-testid=order-card]").all()) {
       await expect(node.locator("[data-testid=order-card-thumb] img")).toHaveCount(5);
     }
@@ -509,5 +529,10 @@ test.describe("mobile 390px", () => {
     expect(box?.x ?? 0).toBeGreaterThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: "test-results/mobile-edit-sheet.png", fullPage: false });
+
+    await page.setViewportSize({ width: 320, height: 844 });
+    await gotoList(page);
+    await expectStatusBadgesFitTopRight(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });

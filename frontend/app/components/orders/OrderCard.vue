@@ -26,9 +26,9 @@ const processedCount = computed(() => getProcessedCountLabel(props.order));
       :aria-label="`Открыть заявку № ${order.number}, статус «${meta.label}»`"
     />
 
-    <header class="flex flex-wrap items-start justify-between gap-x-3.5 gap-y-2.5 pe-6">
-      <div class="min-w-0">
-        <p class="m-0 text-lg font-bold tracking-tight text-highlighted" data-testid="order-card-number">№ {{ order.number }}</p>
+    <header class="flex flex-nowrap items-start justify-between gap-x-3.5 pe-6 max-sm:gap-x-2 max-sm:pe-0">
+      <div class="min-w-0 shrink-0">
+        <p class="m-0 text-lg font-bold tracking-tight text-highlighted max-sm:text-base" data-testid="order-card-number">№ {{ order.number }}</p>
         <time class="mt-1 block text-xs leading-snug text-dimmed" :datetime="order.createdAt">
           {{ formatOrderDate(order.createdAt) }}
         </time>
@@ -79,9 +79,10 @@ const processedCount = computed(() => getProcessedCountLabel(props.order));
     </footer>
 
     <UIcon
-      class="pointer-events-none absolute top-5 end-4 size-5 text-dimmed transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+      class="pointer-events-none absolute top-5 end-4 size-5 text-dimmed transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary max-sm:hidden"
       name="i-lucide-arrow-up-right"
       aria-hidden="true"
+      data-testid="order-card-arrow"
     />
   </UCard>
 </template>
