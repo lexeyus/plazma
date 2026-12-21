@@ -40,6 +40,9 @@ blob-report/
 *.log
 artifacts/local/
 
+# Local documentation and screenshots
+docs/
+
 # Editors / OS
 .idea/
 .vscode/
