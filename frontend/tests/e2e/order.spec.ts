@@ -97,6 +97,8 @@ test("filters: status popover, periods, hidden cancelled and URL restoration", a
   await gotoList(page);
   const cards = page.locator("[data-testid=order-card]");
   const previousYear = String(new Date().getFullYear() - 1);
+  const filters = page.getByTestId("order-filters");
+  const filterHeightBefore = (await filters.boundingBox())?.height ?? 0;
 
   await openStatusPopover(page);
   await expect(page.getByRole("checkbox")).toHaveCount(8);
@@ -105,6 +107,10 @@ test("filters: status popover, periods, hidden cancelled and URL restoration", a
   await expect(cards).toHaveCount(1);
   await expect(page.getByTestId("status-filter-button")).toContainText("Статус: Отгружено");
   await expect(page).toHaveURL(/status=shipped/);
+  await expect(page.getByRole("button", { name: "Сбросить фильтры" })).toBeVisible();
+  const filterHeightAfter = (await filters.boundingBox())?.height ?? 0;
+  expect(filterHeightBefore).toBeGreaterThan(0);
+  expect(Math.abs(filterHeightAfter - filterHeightBefore)).toBeLessThan(1);
 
   await page.getByRole("button", { name: "Сбросить фильтры" }).click();
   await expect(cards).toHaveCount(8);
@@ -341,7 +347,7 @@ test("payment: renamed button, red warning about excluded items, then payment pa
   await expect(page.locator("[data-testid=summary-amount]")).toHaveText("131 786 ₽");
 });
 
-test("clarification: disabled confirm with tooltip, live totals, delete variant and transition to offer", async ({ page, consoleErrors }) => {
+test("clarification: disabled confirm with tooltip, live totals, delete variant and transition to sourcing", async ({ page, consoleErrors }) => {
   void consoleErrors;
   await gotoDetail(page, "853929");
   await expect(currentStatus(page)).toHaveText("Нужно уточнение");
@@ -382,14 +388,19 @@ test("clarification: disabled confirm with tooltip, live totals, delete variant 
   await expect(first.getByTestId("clarification-remove").getByRole("radio")).toBeChecked();
 
   await confirmButton.click();
-  await expect(currentStatus(page)).toHaveText("Предложение готово");
+  await expect(currentStatus(page)).toHaveText("Подбираем товары");
   await expect(page.getByRole("button", { name: "Подтвердить", exact: true })).toHaveCount(0);
   await expect(page.locator("[data-testid=summary-amount]")).toHaveText("126 866 ₽");
   await expect(page.locator("[data-testid=attention-group]")).toHaveCount(0);
   await expect(page.locator("#excluded-items [data-testid=order-item][data-status='removed']")).toHaveCount(1);
-  await expect(page.locator("[data-testid=download-link]")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Оплатить", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Редактировать" })).toBeVisible();
+  await expect(page.locator("[data-testid=progress-revision]")).toContainText("редакция 1");
+  await expect(page.locator("[data-testid=estimate-note]")).toContainText("Сумма предварительная");
+  await expect(page.locator("[data-testid=invoice-pending]")).toContainText("Счёт появится");
+  await expect(page.locator("[data-testid=download-link]")).toHaveCount(0);
+  await expect(page.locator("[data-testid=payment-panel]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Оплатить", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Редактировать" })).toHaveCount(0);
+  expect((await page.request.get("/api/orders/853929/invoice")).status()).toBe(404);
 });
 
 test("invoices: only available invoices are listed and an offer PDF downloads", async ({ page, consoleErrors }) => {
@@ -469,6 +480,21 @@ test.describe("mobile 390px", () => {
     await expect(page.locator("[data-testid=order-progress]")).toBeVisible();
     await expect(page.locator("[data-testid=requisites]")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    const firstItem = page.locator("[data-testid=order-item]").first();
+    const itemBox = await firstItem.boundingBox();
+    const thumbBox = await firstItem.getByTestId("item-thumb").boundingBox();
+    const badgeBox = await firstItem.getByTestId("item-status").boundingBox();
+    const amountBox = await firstItem.getByTestId("item-amount").boundingBox();
+    const nameBox = await firstItem.getByTestId("item-name").boundingBox();
+    expect(itemBox && thumbBox && badgeBox && amountBox && nameBox).toBeTruthy();
+    expect(amountBox!.x).toBeGreaterThan(thumbBox!.x + thumbBox!.width);
+    expect(badgeBox!.y + badgeBox!.height).toBeLessThanOrEqual(amountBox!.y + 1);
+    expect(badgeBox!.y - itemBox!.y).toBeLessThan(60);
+    expect(itemBox!.x + itemBox!.width - (badgeBox!.x + badgeBox!.width)).toBeLessThan(40);
+    const topRowBottom = Math.max(thumbBox!.y + thumbBox!.height, amountBox!.y + amountBox!.height);
+    expect(nameBox!.y).toBeGreaterThanOrEqual(topRowBottom - 1);
+
     await page.getByRole("button", { name: "Редактировать" }).first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();

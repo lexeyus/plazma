@@ -40,7 +40,7 @@ async function handleConfirmClarification(): Promise<void> {
     clearClarificationDraft();
     toast.add({
       title: "Варианты подтверждены",
-      description: "Предложение готово — счёт сформирован.",
+      description: "Заявка перешла в «Подбираем товары» — проверим состав и сформируем предложение.",
       color: "success",
     });
   } catch (error) {

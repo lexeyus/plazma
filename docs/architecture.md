@@ -30,7 +30,7 @@ Caddy (prod)  ── /api/* ──►  FastAPI (api:8000)  ──►  SQLite /da
 
 На главной по умолчанию `period=12m`, `hideCancelled=false`. Фильтр статуса — Popover с чекбоксами и счётчиками; период — «За 12 месяцев», годы из данных и «Всё время»; «Скрыть отменённые» — switch. Состояние пишется в query `status`, `period`, `hideCancelled` через `router.replace`; фильтрация клиентская, чистыми функциями `app/utils/orderFilters.ts`.
 
-Карточка списка содержит номер, дату, бейдж состояния с иконкой, пять миниатюр, итог и число обработанных товаров (`matchedCount/totalCount` до оплаты и только `matchedCount` при `paymentStatus = paid`). Заголовочные подсказки списка и счетов не дублируют текст: остаются H1 и количество. После правки/оплаты/подтверждения уточнений очищается кэш `orders`.
+Строка «Показано … из …» в фильтрах резервирует высоту под кнопку «Сбросить фильтры», поэтому карточка не меняет высоту при её появлении. Карточка списка содержит номер, дату, бейдж состояния с иконкой, пять миниатюр, итог и число обработанных товаров (`matchedCount/totalCount` до оплаты и только `matchedCount` при `paymentStatus = paid`). Заголовочные подсказки списка и счетов не дублируют текст: остаются H1 и количество. После правки/оплаты/подтверждения уточнений очищается кэш `orders`.
 
 ## Детальная заявка
 
@@ -57,11 +57,11 @@ Caddy (prod)  ── /api/* ──►  FastAPI (api:8000)  ──►  SQLite /da
 
 Сумма и счётчики считаются сервером из позиций: в итог входят только `matched`. `clarificationCount` — число неразрешённых уточнений. У позиции в DTO есть `clarificationQuestion` и `clarificationOptions` (`id`, `title`, `supplierSku`, `unitPriceKopecks`, `shippingEta`).
 
-`confirm_clarification` проверяет, что заявка в `clarification`, `expectedRevision` совпадает, даны выборы ровно для всех уточняемых позиций и только из их вариантов. `optionId = null` — удалить. Изменения применяются атомарно; должен остаться хотя бы один `matched`; после успеха `clarificationCount = 0`, `workflowStatus = offer_ready`, `totalIsFinal = true`, создаётся первичная редакция счёта. При ошибке — откат. Повторный вызов даёт 409. Черновик выбора до подтверждения живёт только в состоянии страницы (position → optionId | remove).
+`confirm_clarification` проверяет, что заявка в `clarification`, `expectedRevision` совпадает, даны выборы ровно для всех уточняемых позиций и только из их вариантов. `optionId = null` — удалить. Изменения применяются атомарно; должен остаться хотя бы один `matched`. После успеха `clarificationCount = 0`, `workflowStatus = sourcing`, `offerRevision` увеличивается на единицу, `totalIsFinal = false`: заявка возвращается в «Подбираем товары», чтобы менеджер перепроверил новый состав и сформировал предложение. Новая редакция счёта готовится, но остаётся недоступной до `offer_ready`. При ошибке — откат. Повторный вызов даёт 409. Черновик выбора до подтверждения живёт только в состоянии страницы (position → optionId | remove).
 
 ## Счета, правка и reset
 
-`available_invoice(order)` возвращает редакцию только для workflow `offer_ready`, `processing`, `shipped`, `completed`, `cancelled` и только при наличии записи счёта. Для `received`, `sourcing`, `clarification` DTO отдаёт `invoice: null`, ссылки в UI нет, а `GET /api/orders/{number}/invoice` возвращает 404. После правки `apply_order_edit` переводит заявку в `sourcing` (и сбрасывает `failed → unpaid`), увеличивает `offerRevision` и формирует новую редакцию, но она снова недоступна до нового `offer_ready`. После подтверждения уточнений счёт становится доступен.
+`available_invoice(order)` возвращает редакцию только для workflow `offer_ready`, `processing`, `shipped`, `completed`, `cancelled` и только при наличии записи счёта. Для `received`, `sourcing`, `clarification` DTO отдаёт `invoice: null`, ссылки в UI нет, а `GET /api/orders/{number}/invoice` возвращает 404. После правки `apply_order_edit` переводит заявку в `sourcing` (и сбрасывает `failed → unpaid`), увеличивает `offerRevision` и формирует новую редакцию, но она снова недоступна до нового `offer_ready`. После подтверждения уточнений заявка также возвращается в `sourcing`, а счёт остаётся недоступным до нового `offer_ready`.
 
 `POST /api/demo/reset` для текущей сессии удаляет все её заказы и каталоги `data/invoices/<id>`, затем сидирует набор заново от `session.created_at`. Чужие сессии не меняются. Действие вызывается из меню пользователя после UModal-подтверждения; frontend очищает `clearNuxtData()` и переходит на `/`.
 
@@ -75,7 +75,7 @@ Caddy (prod)  ── /api/* ──►  FastAPI (api:8000)  ──►  SQLite /da
 | `GET /api/orders` | Список `OrderSummaryOut` сессии, новые сверху; создаёт набор при первом обращении. |
 | `GET /api/orders/{number}` | Полный `OrderOut` по номеру. |
 | `PATCH /api/orders/{number}/items` | Правка количества/состава; `{ expectedRevision, items: [{ position, quantity, included }] }`; после изменений — `sourcing`. |
-| `POST /api/orders/{number}/clarification/confirm` | `{ expectedRevision, choices: [{ position, optionId }] }`; `optionId: null` — удалить. Переводит в `offer_ready` и выпускает счёт. |
+| `POST /api/orders/{number}/clarification/confirm` | `{ expectedRevision, choices: [{ position, optionId }] }`; `optionId: null` — удалить. Переводит в `sourcing` и увеличивает `offerRevision`; счёт остаётся недоступным. |
 | `GET /api/orders/{number}/invoice` | Текущая доступная редакция PDF; 404, если счёта ещё нет. |
 | `POST /api/orders/{number}/demo-pay` | `{ expectedRevision }` — переход в `processing + paid`. |
 | `GET /api/profile` | Учебный профиль: name, email, inn. |

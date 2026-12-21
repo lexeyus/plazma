@@ -441,9 +441,12 @@ def confirm_clarification(
         item.clarification_question = None
         item.clarification_options.clear()
 
-    order.workflow_status = "offer_ready"
+    # The chosen variants are fixed, but the buyer still awaits a new proposal:
+    # the sourcing team must re-check the updated composition and prices.
+    order.workflow_status = "sourcing"
+    order.offer_revision += 1
     order.updated_at = utcnow()
-    revision = max((invoice.revision for invoice in order.invoices), default=-1) + 1
+    revision = order.offer_revision
     db.flush()
 
     try:

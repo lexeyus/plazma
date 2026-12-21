@@ -57,6 +57,7 @@ function clearFilters(): void {
   <section
     class="mt-5 rounded-2xl border border-default bg-default/80 p-3.5 shadow-xs max-sm:rounded-2xl max-sm:p-3"
     aria-label="Фильтры заказов"
+    data-testid="order-filters"
   >
     <div class="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 max-sm:gap-2.5">
       <UPopover
@@ -144,7 +145,7 @@ function clearFilters(): void {
     </div>
 
     <div
-      class="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-muted pt-2.5 text-xs text-dimmed"
+      class="mt-2.5 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-muted pt-2.5 text-xs text-dimmed"
     >
       <p class="m-0" aria-live="polite" data-testid="filters-summary">
         Показано <strong class="font-semibold text-default">{{ visibleCount }}</strong> из {{ totalCount }}

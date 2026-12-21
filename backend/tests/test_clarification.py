@@ -39,22 +39,21 @@ def _confirm(client, order, option_indexes):
     )
 
 
-def test_confirmation_applies_selected_variants_and_issues_invoice(client) -> None:
+def test_confirmation_applies_selected_variants_and_returns_to_sourcing(client) -> None:
     order = order_in_state(client, "clarification")
     response = _confirm(client, order, {3: 1, 4: 0})
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["workflowStatus"] == "offer_ready"
+    assert data["workflowStatus"] == "sourcing"
+    assert data["offerRevision"] == 1
     assert data["clarificationCount"] == 0
     assert data["matchedCount"] == 9
     assert data["notOfferedCount"] == 1
     assert data["totalKopecks"] == 12_231_600 + 39_800 * 12 + 45_500 * 10
-    assert data["totalIsFinal"] is True
-    assert data["canEdit"] is True
-    assert data["canDemoPay"] is True
-    assert data["invoice"] is not None
-    assert data["invoice"]["revision"] == 0
-    assert data["invoice"]["number"] == f"DEMO-{order['number']}"
+    assert data["totalIsFinal"] is False
+    assert data["canEdit"] is False
+    assert data["canDemoPay"] is False
+    assert data["invoice"] is None
 
     items = {item["position"]: item for item in data["items"]}
     assert items[3]["status"] == "matched"
@@ -65,13 +64,12 @@ def test_confirmation_applies_selected_variants_and_issues_invoice(client) -> No
     assert items[3]["clarificationOptions"] == []
     assert items[4]["unitPriceKopecks"] == 45_500
 
-    invoice = client.get(data["invoice"]["downloadUrl"])
-    assert invoice.status_code == 200
-    assert invoice.content.startswith(b"%PDF-")
-    assert read_order(client, order["number"])["workflowStatus"] == "offer_ready"
+    invoice = client.get(f"/api/orders/{order['number']}/invoice")
+    assert invoice.status_code == 404
+    assert read_order(client, order["number"])["workflowStatus"] == "sourcing"
     summary = next(item for item in read_orders(client) if item["number"] == order["number"])
     assert summary["clarificationCount"] == 0
-    assert summary["invoice"]["revision"] == 0
+    assert summary["invoice"] is None
 
     assert _confirm(client, order, {3: 0, 4: 0}).status_code == 409
 
@@ -81,7 +79,7 @@ def test_confirmation_supports_delete_option(client) -> None:
     response = _confirm(client, order, {3: None, 4: 1})
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["workflowStatus"] == "offer_ready"
+    assert data["workflowStatus"] == "sourcing"
     assert data["clarificationCount"] == 0
     assert data["matchedCount"] == 8
     assert data["removedCount"] == 1
@@ -90,7 +88,8 @@ def test_confirmation_supports_delete_option(client) -> None:
     assert items[3]["status"] == "removed"
     assert items[3]["unitPriceKopecks"] is None
     assert items[4]["status"] == "matched"
-    assert data["invoice"] is not None
+    assert data["totalIsFinal"] is False
+    assert data["invoice"] is None
 
 
 def test_confirmation_validation_is_atomic(client) -> None:

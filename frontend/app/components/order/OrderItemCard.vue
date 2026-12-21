@@ -70,9 +70,9 @@ const lineHint = computed(() => {
     :class="[statusSurface[item.status], 'group min-w-0 transition-shadow hover:shadow-md hover:ring-primary/30']"
     :ui="{ body: 'grid grid-cols-[158px_minmax(0,1fr)] items-start gap-x-5 gap-y-3 p-5 max-md:grid-cols-[110px_minmax(0,1fr)] max-md:gap-x-4 max-md:p-4 max-sm:grid-cols-[86px_minmax(0,1fr)] max-sm:gap-x-3 max-sm:px-3.5 max-sm:py-4' }"
   >
-    <div class="flex min-w-0 flex-col items-start gap-3">
+    <div class="flex min-w-0 flex-col items-start gap-3 max-sm:contents">
       <div
-        class="grid size-[132px] flex-none place-items-center overflow-hidden rounded-2xl border border-default bg-elevated/50 max-md:size-[98px] max-sm:size-[78px] max-[370px]:size-[66px] group-data-[status=pending]:border-warning/40 group-data-[status=pending]:bg-warning/10"
+        class="grid size-[132px] flex-none place-items-center overflow-hidden rounded-2xl border border-default bg-elevated/50 max-md:size-[98px] max-sm:size-[78px] max-[370px]:size-[66px] group-data-[status=pending]:border-warning/40 group-data-[status=pending]:bg-warning/10 max-sm:col-start-1 max-sm:row-start-1 max-sm:row-span-2 max-sm:self-start"
         :class="failedImage ? 'bg-muted' : ''"
         data-testid="item-thumb"
       >
@@ -91,7 +91,7 @@ const lineHint = computed(() => {
         <UIcon v-else name="i-lucide-package-open" class="size-8 text-dimmed" aria-hidden="true" />
       </div>
 
-      <div class="min-w-0">
+      <div class="min-w-0 max-sm:col-start-2 max-sm:row-start-2 max-sm:self-start max-sm:text-right" data-testid="item-amount">
         <div
           v-if="lineAmount !== null"
           class="text-xl leading-tight font-bold tracking-tight whitespace-nowrap text-highlighted"
@@ -104,20 +104,20 @@ const lineHint = computed(() => {
       </div>
     </div>
 
-    <div class="grid min-w-0 gap-3.5">
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-start justify-between gap-x-2.5 gap-y-1.5" data-testid="item-request-topline">
-          <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">Вы запросили</span>
+    <div class="grid min-w-0 gap-3.5 max-sm:contents">
+      <div class="min-w-0 max-sm:contents">
+        <div class="flex flex-wrap items-start justify-between gap-x-2.5 gap-y-1.5 max-sm:contents" data-testid="item-request-topline">
+          <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase max-sm:col-span-2 max-sm:row-start-3 max-sm:mt-0.5" data-testid="item-request-kicker">Вы запросили</span>
           <UBadge
             :color="statusMeta[item.status].color"
             variant="soft"
             size="sm"
             :label="statusMeta[item.status].label"
-            class="shrink-0"
+            class="shrink-0 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end max-sm:self-start"
             data-testid="item-status"
           />
         </div>
-        <div class="mt-1 flex items-start gap-3" data-testid="item-request-name-row">
+        <div class="mt-1 flex items-start gap-3 max-sm:col-span-2 max-sm:row-start-4 max-sm:mt-0" data-testid="item-request-name-row">
           <h3 class="m-0 min-w-0 flex-1 text-base leading-snug font-semibold tracking-tight wrap-anywhere text-highlighted" data-testid="item-name">
             {{ item.clientName }}
           </h3>
@@ -127,7 +127,7 @@ const lineHint = computed(() => {
         </div>
       </div>
 
-      <div v-if="isClarification" class="min-w-0 rounded-2xl border border-warning/30 bg-warning/5 p-3.5">
+      <div v-if="isClarification" class="min-w-0 rounded-2xl border border-warning/30 bg-warning/5 p-3.5 max-sm:col-span-2">
         <fieldset class="m-0 grid min-w-0 gap-2 border-0 p-0">
           <legend class="p-0 text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">
             Предложено — выберите вариант
@@ -204,7 +204,7 @@ const lineHint = computed(() => {
 
       <div
         v-else-if="item.status === 'matched' || item.status === 'removed'"
-        class="min-w-0 rounded-2xl border p-3.5"
+        class="min-w-0 rounded-2xl border p-3.5 max-sm:col-span-2"
         :class="item.status === 'removed' ? 'border-default bg-default' : 'border-primary/20 bg-primary/5'"
       >
         <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">Предложено</span>
@@ -228,7 +228,7 @@ const lineHint = computed(() => {
         </div>
       </div>
 
-      <div v-else class="min-w-0">
+      <div v-else class="min-w-0 max-sm:col-span-2">
         <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">Предложение поставщика</span>
         <p
           class="mt-1 mb-0 text-base leading-snug font-medium tracking-tight wrap-anywhere text-highlighted"
