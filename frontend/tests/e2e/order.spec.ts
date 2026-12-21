@@ -330,6 +330,10 @@ test("removing a line before saving moves it to excluded and returns to sourcing
   await expect(removed).toHaveCount(1);
   await expect(removed).toContainText("Исключено вами");
   await expect(removed.locator('[data-testid="item-line-total"]')).toHaveText("—");
+  await expect(removed.getByTestId("removed-item-note")).toContainText("Вы исключили этот товар из заказа");
+  await expect(removed.getByTestId("removed-item-note")).toContainText("не войдёт в счёт");
+  await expect(removed.getByText("Предложено", { exact: true })).toHaveCount(0);
+  await expect(removed.getByTestId("item-unit-price")).toHaveCount(0);
 });
 
 test("payment: renamed button, red warning about excluded items, then payment panel appears", async ({ page, consoleErrors }) => {
@@ -411,7 +415,10 @@ test("clarification: disabled confirm with tooltip, live totals, delete variant 
   await expect(page.getByRole("button", { name: "Подтвердить", exact: true })).toHaveCount(0);
   await expect(page.locator("[data-testid=summary-amount]")).toHaveText("126 866 ₽");
   await expect(page.locator("[data-testid=attention-group]")).toHaveCount(0);
-  await expect(page.locator("#excluded-items [data-testid=order-item][data-status='removed']")).toHaveCount(1);
+  const removedAfterClarification = page.locator("#excluded-items [data-testid=order-item][data-status='removed']");
+  await expect(removedAfterClarification).toHaveCount(1);
+  await expect(removedAfterClarification.getByTestId("removed-item-note")).toBeVisible();
+  await expect(removedAfterClarification.getByText("Предложено", { exact: true })).toHaveCount(0);
   await expect(page.locator("[data-testid=progress-revision]")).toContainText("редакция 1");
   await expect(page.locator("[data-testid=estimate-note]")).toContainText("Сумма предварительная");
   await expect(page.locator("[data-testid=invoice-pending]")).toContainText("Счёт появится");

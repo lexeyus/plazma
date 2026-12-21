@@ -203,9 +203,8 @@ const lineHint = computed(() => {
       </div>
 
       <div
-        v-else-if="item.status === 'matched' || item.status === 'removed'"
-        class="min-w-0 rounded-2xl border p-3.5 max-sm:col-span-2"
-        :class="item.status === 'removed' ? 'border-default bg-default' : 'border-primary/20 bg-primary/5'"
+        v-else-if="item.status === 'matched'"
+        class="min-w-0 rounded-2xl border border-primary/20 bg-primary/5 p-3.5 max-sm:col-span-2"
       >
         <span class="block text-xs leading-snug font-bold tracking-wider text-dimmed uppercase">Предложено</span>
         <p class="mt-1 mb-0 text-base leading-snug font-medium tracking-tight wrap-anywhere text-highlighted">
@@ -221,11 +220,22 @@ const lineHint = computed(() => {
         </p>
         <div class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs leading-snug text-muted">
           <span v-if="item.supplierSku" class="font-mono text-xs">Артикул {{ item.supplierSku }}</span>
-          <span v-if="item.shippingEta && item.status === 'matched'" class="inline-flex items-center gap-1">
+          <span v-if="item.shippingEta" class="inline-flex items-center gap-1">
             <UIcon name="i-lucide-truck" class="size-3.5 flex-none text-primary" aria-hidden="true" />
             {{ item.shippingEta }}
           </span>
         </div>
+      </div>
+
+      <div
+        v-else-if="item.status === 'removed'"
+        class="min-w-0 rounded-2xl border border-dashed border-default bg-muted/30 px-3.5 py-3 max-sm:col-span-2"
+        data-testid="removed-item-note"
+      >
+        <p class="m-0 flex items-start gap-2 text-sm leading-relaxed text-muted">
+          <UIcon name="i-lucide-trash-2" class="mt-0.5 size-4 flex-none text-dimmed" aria-hidden="true" />
+          <span>Вы исключили этот товар из заказа — он не войдёт в счёт.</span>
+        </p>
       </div>
 
       <div v-else class="min-w-0 max-sm:col-span-2">
