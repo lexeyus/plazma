@@ -14,7 +14,7 @@ from app.domain.demo_states import (
     DemoOrderSpec,
     build_demo_order_specs,
 )
-from app.domain.workflow import can_demo_pay, can_edit_order
+from app.domain.workflow import can_cancel_order, can_demo_pay, can_edit_order
 from app.errors import (
     InvoiceError,
     OrderConflictError,
@@ -23,6 +23,7 @@ from app.errors import (
 )
 from app.models import DemoSession, Invoice, Order, OrderItem, OrderItemOption, utcnow
 from app.schemas import (
+    CancelOrderIn,
     ClarificationOptionOut,
     ConfirmClarificationIn,
     EditOrderIn,
@@ -296,6 +297,7 @@ def order_to_dto(order: Order) -> OrderOut:
         total_is_final=_total_is_final(order.workflow_status, counts),
         can_edit=can_edit_order(order.workflow_status, order.payment_status),
         can_demo_pay=can_demo_pay(order.workflow_status, order.payment_status),
+        can_cancel=can_cancel_order(order.workflow_status),
         payer=PayerOut(
             name=order.payer_name,
             inn=order.payer_inn,
@@ -475,6 +477,18 @@ def reset_demo_cabinet(db: Session, session_id: str, settings: Settings) -> Demo
         db.delete(order)
     db.flush()
     return _seed_demo_cabinet(db, session_id, settings)
+
+
+def cancel_order(db: Session, order: Order, payload: CancelOrderIn) -> Order:
+    if not can_cancel_order(order.workflow_status):
+        raise OrderConflictError("Заказ уже нельзя отменить: он отгружен, завершён или уже отменён.")
+    if payload.expected_revision != order.offer_revision:
+        raise OrderConflictError("Заказ уже изменился. Обновите страницу и попробуйте снова.")
+    order.workflow_status = "cancelled"
+    order.updated_at = utcnow()
+    db.commit()
+    db.refresh(order)
+    return order
 
 
 def demo_pay_order(db: Session, order: Order, expected_revision: int) -> Order:

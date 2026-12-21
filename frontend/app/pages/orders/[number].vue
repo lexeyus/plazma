@@ -6,11 +6,12 @@ import { apiErrorMessage } from "~/utils/workflow";
 
 const route = useRoute();
 const orderNumber = computed(() => String(route.params.number ?? ""));
-const { order, error, pending, refresh, saveOrderChanges, demoPay, confirmClarification } =
+const { order, error, pending, refresh, saveOrderChanges, cancelOrder, demoPay, confirmClarification } =
   await useOrder(orderNumber);
 
 const editorOpen = ref(false);
 const payOpen = ref(false);
+const cancelOpen = ref(false);
 const hydrated = ref(false);
 const clarificationDraft = reactive<ClarificationDraft>({});
 const confirmingClarification = ref(false);
@@ -182,6 +183,7 @@ useHead({
             :preview-total-kopecks="previewTotalKopecks"
             @open-edit="editorOpen = true"
             @open-pay="payOpen = true"
+            @open-cancel="cancelOpen = true"
           />
         </aside>
       </div>
@@ -202,5 +204,6 @@ useHead({
       :save="saveOrderChanges"
     />
     <DemoPayModal v-if="order" v-model:open="payOpen" :order="order" :pay="demoPay" />
+    <OrderCancelModal v-if="order" v-model:open="cancelOpen" :order="order" :cancel="cancelOrder" />
   </div>
 </template>

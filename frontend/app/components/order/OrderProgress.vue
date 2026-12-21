@@ -61,7 +61,7 @@ const heroToneClass: Record<UiColor, string> = {
         class="flex items-center gap-2.5 rounded-2xl border border-dashed border-default p-4 text-sm text-muted"
       >
         <UIcon name="i-lucide-circle-slash" class="size-4.5" aria-hidden="true" />
-        <span>Обработка остановлена — активных этапов нет.</span>
+        <span>Заявка отменена — обработка остановлена, активных этапов нет.</span>
       </div>
       <ol
         v-else

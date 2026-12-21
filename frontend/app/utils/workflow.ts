@@ -273,11 +273,17 @@ export function getHeroContent(order: Order): HeroContent {
 }
 
 export function getPaymentDescription(order: Order): string {
+  if (order.workflowStatus === "cancelled") {
+    if (order.paymentStatus === "paid") return "Заказ отменён. Оплата уже получена — возврат оформляется отдельно.";
+    if (order.paymentStatus === "processing") return "Заказ отменён. Платёж ещё обрабатывается.";
+    if (order.paymentStatus === "refunded") return "Заказ отменён. Средства возвращены.";
+    if (order.paymentStatus === "failed") return "Заказ отменён. Оплата не прошла.";
+    return "Оплата не требуется: заявка отменена.";
+  }
   if (order.paymentStatus === "paid") return "Оплата получена. Спасибо!";
   if (order.paymentStatus === "processing") return "Платёж обрабатывается. Ждём подтверждения — от вас ничего не требуется.";
   if (order.paymentStatus === "failed") return "Платёж не прошёл. Можно попробовать ещё раз или изменить заказ до оплаты.";
   if (order.paymentStatus === "refunded") return "Средства возвращены.";
-  if (order.workflowStatus === "cancelled") return "Оплата не требуется: заявка отменена.";
   if (order.workflowStatus === "offer_ready") return "Счёт готов к оплате. После оплаты заказ перейдёт в работу.";
   if (order.workflowStatus === "received" || order.workflowStatus === "sourcing" || order.workflowStatus === "clarification") {
     return "Сейчас платить не нужно — сначала завершим подбор и подготовим предложение.";

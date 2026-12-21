@@ -32,6 +32,22 @@ export async function useOrder(numberSource: MaybeRefOrGetter<string>) {
     return next;
   }
 
+  async function cancelOrder(expectedRevision: number): Promise<Order> {
+    if (!order.value) throw new Error("Заявка не загружена");
+    const next = await $fetch<Order>(
+      `/api/orders/${encodeURIComponent(order.value.number)}/cancel`,
+      {
+        method: "POST",
+        body: { expectedRevision },
+        baseURL: api.baseURL,
+        headers: api.headers,
+      },
+    );
+    order.value = next;
+    clearNuxtData("orders");
+    return next;
+  }
+
   async function demoPay(expectedRevision: number): Promise<Order> {
     if (!order.value) throw new Error("Заявка не загружена");
     const next = await $fetch<Order>(
@@ -64,5 +80,5 @@ export async function useOrder(numberSource: MaybeRefOrGetter<string>) {
     return next;
   }
 
-  return { order, error, pending, refresh, saveOrderChanges, demoPay, confirmClarification };
+  return { order, error, pending, refresh, saveOrderChanges, cancelOrder, demoPay, confirmClarification };
 }

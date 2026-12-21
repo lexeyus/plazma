@@ -74,6 +74,7 @@ export interface Order {
   totalIsFinal: boolean;
   canEdit: boolean;
   canDemoPay: boolean;
+  canCancel: boolean;
   payer: Payer;
   invoice: InvoiceInfo | null;
   items: OrderItem[];

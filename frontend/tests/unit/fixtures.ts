@@ -65,6 +65,7 @@ export function makeOrder(overrides: Partial<Order> = {}): Order {
     totalIsFinal: false,
     canEdit: false,
     canDemoPay: false,
+    canCancel: true,
     payer: {
       name: "ООО Учебный покупатель",
       inn: "0000000000",

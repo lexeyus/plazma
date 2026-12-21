@@ -485,6 +485,43 @@ test("reset demo data from the user menu restores the original orders", async ({
   await expect(page.getByText("Демо-данные сброшены", { exact: true })).toBeVisible();
 });
 
+test("cancel order: action before shipping, confirmation, and cancelled result", async ({ page, consoleErrors }) => {
+  void consoleErrors;
+  for (const number of ["853933", "853929", "853932", "853931", "853928"]) {
+    await gotoDetail(page, number);
+    await expect(page.getByTestId("cancel-order-button")).toBeVisible();
+  }
+  for (const number of ["853930", "853927", "853926"]) {
+    await gotoDetail(page, number);
+    await expect(page.getByTestId("cancel-order-button")).toHaveCount(0);
+  }
+
+  await gotoDetail(page, "853932");
+  await page.getByTestId("cancel-order-button").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Отменить заказ № 853932?");
+  await expect(dialog).toContainText("Это действие нельзя отменить.");
+  await expect(dialog).toContainText("Сформированный счёт останется доступен для скачивания.");
+  await dialog.getByRole("button", { name: "Не отменять" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(currentStatus(page)).toHaveText("Предложение готово");
+
+  await page.getByTestId("cancel-order-button").click();
+  await dialog.getByRole("button", { name: "Отменить заказ", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("order-progress")).toContainText("Заявка отменена");
+  await expect(page.getByTestId("order-progress")).toHaveAttribute("data-tone", "neutral");
+  await expect(page.getByTestId("cancel-order-button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Оплатить", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Редактировать" })).toHaveCount(0);
+  await expect(page.getByTestId("download-link")).toHaveCount(1);
+  await expect(page.getByTestId("payment-panel")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Все заказы" }).click();
+  await expect(page.locator('[data-testid=orders-page][data-hydrated="true"]')).toBeVisible();
+  await expect(card(page, "853932").getByTestId("status-badge")).toContainText("Отменено");
+});
+
 test.describe("mobile 390px", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

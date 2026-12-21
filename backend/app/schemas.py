@@ -101,6 +101,7 @@ class OrderOut(ApiModel):
     total_is_final: bool
     can_edit: bool
     can_demo_pay: bool
+    can_cancel: bool
     payer: PayerOut
     invoice: InvoiceOut | None
     items: list[OrderItemOut]
@@ -141,6 +142,10 @@ class EditOrderIn(StrictApiModel):
 
 
 class DemoPayIn(StrictApiModel):
+    expected_revision: int = Field(ge=0)
+
+
+class CancelOrderIn(StrictApiModel):
     expected_revision: int = Field(ge=0)
 
 

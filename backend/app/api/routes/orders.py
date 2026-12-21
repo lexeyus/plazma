@@ -5,11 +5,19 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_session_id, get_settings_dep
 from app.config import Settings
 from app.errors import InvoiceError, InvoiceUnavailableError
-from app.schemas import ConfirmClarificationIn, DemoPayIn, EditOrderIn, OrderOut, OrderSummaryOut
+from app.schemas import (
+    CancelOrderIn,
+    ConfirmClarificationIn,
+    DemoPayIn,
+    EditOrderIn,
+    OrderOut,
+    OrderSummaryOut,
+)
 from app.services.invoices import resolve_invoice_path
 from app.services.orders import (
     apply_order_edit,
     available_invoice,
+    cancel_order,
     confirm_clarification,
     demo_pay_order,
     get_session_order,
@@ -51,6 +59,18 @@ def edit_order_items(
 ) -> OrderOut:
     order = get_session_order(db, session_id, number, settings)
     return order_to_dto(apply_order_edit(db, order, payload, settings))
+
+
+@router.post("/{number}/cancel", response_model=OrderOut)
+def cancel_order_request(
+    number: str,
+    payload: CancelOrderIn,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    session_id: str = Depends(get_session_id),
+) -> OrderOut:
+    order = get_session_order(db, session_id, number, settings)
+    return order_to_dto(cancel_order(db, order, payload))
 
 
 @router.post("/{number}/demo-pay", response_model=OrderOut)

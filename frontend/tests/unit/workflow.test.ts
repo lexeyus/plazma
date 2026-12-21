@@ -59,6 +59,12 @@ describe("workflow presentation helpers", () => {
     expect(getPaymentDescription(makeOrder({ workflowStatus: "offer_ready" }))).toContain("Счёт готов к оплате");
   });
 
+  it("uses cancelled-order copy instead of payment prompts", () => {
+    expect(getPaymentDescription(makeOrder({ workflowStatus: "cancelled" }))).toContain("Оплата не требуется");
+    expect(getPaymentDescription(makeOrder({ workflowStatus: "cancelled", paymentStatus: "paid" }))).toContain("Оплата уже получена");
+    expect(getPaymentDescription(makeOrder({ workflowStatus: "cancelled", paymentStatus: "processing" }))).toContain("Платёж ещё обрабатывается");
+  });
+
   it("describes partial sourcing as preliminary", () => {
     expect(getCountSummary(makeOrder())).toContain("2 из 3");
     expect(getHeroContent(makeOrder()).title).toBe("Подбираем товары");

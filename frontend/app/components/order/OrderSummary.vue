@@ -9,7 +9,7 @@ import {
 } from "~/utils/workflow";
 
 const props = defineProps<{ order: Order; previewTotalKopecks?: number }>();
-const emit = defineEmits<{ openEdit: []; openPay: [] }>();
+const emit = defineEmits<{ openEdit: []; openPay: []; openCancel: [] }>();
 
 const displayTotal = computed(() => props.previewTotalKopecks ?? props.order.totalKopecks);
 const showEstimate = computed(() => !props.order.totalIsFinal && props.order.workflowStatus !== "cancelled");
@@ -93,7 +93,7 @@ const invoiceRevision = computed(() => {
       <p class="mt-2 mb-0 text-xs leading-relaxed text-muted">{{ getPaymentDescription(order) }}</p>
     </div>
 
-    <div v-if="order.canDemoPay || order.canEdit" class="mt-4 grid gap-2.5">
+    <div v-if="order.canDemoPay || order.canEdit || order.canCancel" class="mt-4 grid gap-2.5">
       <UButton
         v-if="order.canDemoPay"
         block
@@ -111,6 +111,16 @@ const invoiceRevision = computed(() => {
         icon="i-lucide-pencil-line"
         label="Редактировать"
         @click="emit('openEdit')"
+      />
+      <UButton
+        v-if="order.canCancel"
+        block
+        color="error"
+        variant="outline"
+        icon="i-lucide-circle-x"
+        label="Отменить заказ"
+        data-testid="cancel-order-button"
+        @click="emit('openCancel')"
       />
     </div>
 
@@ -142,7 +152,7 @@ const invoiceRevision = computed(() => {
       </UButton>
     </template>
     <p v-else class="mt-4 mb-0 rounded-xl border border-dashed border-default p-3 text-xs leading-relaxed text-dimmed" data-testid="invoice-pending">
-      Счёт появится после того, как предложение будет готово.
+      {{ order.workflowStatus === "cancelled" ? "Заказ отменён — счёт не формировался." : "Счёт появится после того, как предложение будет готово." }}
     </p>
   </UCard>
 </template>

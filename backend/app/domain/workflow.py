@@ -36,6 +36,11 @@ def can_demo_pay(workflow_status: str, payment_status: str) -> bool:
     return can_edit_order(workflow_status, payment_status)
 
 
+def can_cancel_order(workflow_status: str) -> bool:
+    """A buyer may cancel an active request until it has been shipped."""
+    return can_transition(workflow_status, "cancelled")
+
+
 def can_transition(workflow_status: str, target: str) -> bool:
     return target in ALLOWED_WORKFLOW_TRANSITIONS.get(workflow_status, frozenset())
 
