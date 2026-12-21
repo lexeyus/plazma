@@ -135,9 +135,9 @@ const heroToneClass: Record<UiColor, string> = {
       :color="hero.tone"
       variant="subtle"
       orientation="horizontal"
-      class="mt-5 items-start"
+      class="mt-5 items-start max-sm:flex-wrap"
       data-testid="next-step"
-      :ui="{ wrapper: 'min-w-0 flex-1', description: 'text-sm', actions: 'self-center' }"
+      :ui="{ wrapper: 'min-w-0 flex-1', description: 'text-sm', actions: clarificationItems.length ? 'self-center max-sm:w-full max-sm:basis-full max-sm:self-stretch' : 'hidden' }"
     >
       <template #leading>
         <span
@@ -179,9 +179,9 @@ const heroToneClass: Record<UiColor, string> = {
       </template>
 
       <template #actions>
-        <div v-if="clarificationItems.length" class="inline-flex self-center">
+        <div v-if="clarificationItems.length" class="inline-flex self-center max-sm:w-full max-sm:self-stretch">
           <UTooltip :text="tooltipText" :disabled="confirmationReady">
-            <span class="inline-flex" data-testid="confirm-trigger">
+            <span class="inline-flex max-sm:w-full" data-testid="confirm-trigger">
               <UButton
                 :color="confirmationReady ? 'primary' : 'neutral'"
                 :variant="confirmationReady ? 'solid' : 'soft'"
@@ -190,6 +190,7 @@ const heroToneClass: Record<UiColor, string> = {
                 label="Подтвердить"
                 :loading="confirming"
                 :disabled="!confirmationReady || confirming"
+                class="max-sm:w-full max-sm:justify-center"
                 @click="emit('confirm')"
               />
             </span>

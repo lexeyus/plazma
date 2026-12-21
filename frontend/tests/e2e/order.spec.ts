@@ -534,5 +534,18 @@ test.describe("mobile 390px", () => {
     await gotoList(page);
     await expectStatusBadgesFitTopRight(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await gotoDetail(page, "853929");
+    await expect(currentStatus(page)).toHaveText("Нужно уточнение");
+    const nextStep = page.getByTestId("next-step");
+    const confirmButton = page.getByRole("button", { name: "Подтвердить", exact: true });
+    await confirmButton.scrollIntoViewIfNeeded();
+    const nextStepBox = await nextStep.boundingBox();
+    const questionsBox = await page.getByTestId("clarification-questions").boundingBox();
+    const confirmBox = await confirmButton.boundingBox();
+    expect(nextStepBox && questionsBox && confirmBox).toBeTruthy();
+    expect(confirmBox!.y).toBeGreaterThanOrEqual(questionsBox!.y + questionsBox!.height);
+    expect(confirmBox!.x).toBeGreaterThanOrEqual(nextStepBox!.x);
+    expect(confirmBox!.x + confirmBox!.width).toBeLessThanOrEqual(nextStepBox!.x + nextStepBox!.width + 0.5);
   });
 });
