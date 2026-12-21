@@ -274,9 +274,9 @@ export function getHeroContent(order: Order): HeroContent {
 
 export function getPaymentDescription(order: Order): string {
   if (order.workflowStatus === "cancelled") {
-    if (order.paymentStatus === "paid") return "Заказ отменён. Оплата уже получена — возврат оформляется отдельно.";
+    if (order.paymentStatus === "paid") return "Заказ отменён. Оплата уже получена — возврат будет оформлен автоматически.";
     if (order.paymentStatus === "processing") return "Заказ отменён. Платёж ещё обрабатывается.";
-    if (order.paymentStatus === "refunded") return "Заказ отменён. Средства возвращены.";
+    if (order.paymentStatus === "refunded") return "Заказ отменён. Возврат будет оформлен автоматически.";
     if (order.paymentStatus === "failed") return "Заказ отменён. Оплата не прошла.";
     return "Оплата не требуется: заявка отменена.";
   }

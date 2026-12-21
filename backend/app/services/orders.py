@@ -14,7 +14,7 @@ from app.domain.demo_states import (
     DemoOrderSpec,
     build_demo_order_specs,
 )
-from app.domain.workflow import can_cancel_order, can_demo_pay, can_edit_order
+from app.domain.workflow import can_cancel_order, can_demo_pay, can_edit_order, can_payment_transition
 from app.errors import (
     InvoiceError,
     OrderConflictError,
@@ -485,6 +485,8 @@ def cancel_order(db: Session, order: Order, payload: CancelOrderIn) -> Order:
     if payload.expected_revision != order.offer_revision:
         raise OrderConflictError("Заказ уже изменился. Обновите страницу и попробуйте снова.")
     order.workflow_status = "cancelled"
+    if can_payment_transition(order.payment_status, "refunded"):
+        order.payment_status = "refunded"
     order.updated_at = utcnow()
     db.commit()
     db.refresh(order)

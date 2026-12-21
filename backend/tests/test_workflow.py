@@ -38,6 +38,8 @@ def test_cancelling_is_allowed_only_before_shipping() -> None:
         assert can_cancel_order(status)
     for status in ("shipped", "completed", "cancelled"):
         assert not can_cancel_order(status)
+    assert can_payment_transition("paid", "refunded")
+    assert not can_payment_transition("processing", "refunded")
 
 
 def test_editing_only_before_payment_in_offer() -> None:

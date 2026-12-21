@@ -26,7 +26,10 @@ def test_customer_can_cancel_before_shipping(client, state_key: str) -> None:
     data = response.json()
     assert data["workflowStatus"] == "cancelled"
     assert data["offerRevision"] == order["offerRevision"]
-    assert data["paymentStatus"] == original_payment
+    if original_payment == "paid":
+        assert data["paymentStatus"] == "refunded"
+    else:
+        assert data["paymentStatus"] == original_payment
     assert data["invoice"] == original_invoice
     assert data["canCancel"] is False
     assert data["canEdit"] is False
@@ -40,6 +43,7 @@ def test_customer_can_cancel_before_shipping(client, state_key: str) -> None:
     assert read_order(client, order["number"])["workflowStatus"] == "cancelled"
     summary = next(item for item in read_orders(client) if item["number"] == order["number"])
     assert summary["workflowStatus"] == "cancelled"
+    assert summary["paymentStatus"] == data["paymentStatus"]
     assert summary["invoice"] == original_invoice
     assert _cancel(client, data).status_code == 409
 

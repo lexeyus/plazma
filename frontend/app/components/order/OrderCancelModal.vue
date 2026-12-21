@@ -12,6 +12,7 @@ const errorMessage = ref("");
 const toast = useToast();
 
 const modalTitle = computed(() => `Отменить заказ № ${props.order.number}?`);
+const isPaid = computed(() => props.order.paymentStatus === "paid");
 
 watch(open, (isOpen) => {
   if (isOpen) errorMessage.value = "";
@@ -49,6 +50,13 @@ async function confirm(): Promise<void> {
         <p class="m-0 text-sm leading-relaxed text-muted">
           Заявка перейдёт в «Отменено». После этого её нельзя будет редактировать, оплатить или вернуть в работу.
         </p>
+        <UAlert
+          v-if="isPaid"
+          color="info"
+          icon="i-lucide-wallet-cards"
+          description="Заказ оплачен. Возврат будет оформлен автоматически."
+          data-testid="cancel-refund-note"
+        />
         <UAlert
           v-if="order.invoice"
           color="info"

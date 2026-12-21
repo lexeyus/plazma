@@ -517,6 +517,15 @@ test("cancel order: action before shipping, confirmation, and cancelled result",
   await expect(page.getByTestId("download-link")).toHaveCount(1);
   await expect(page.getByTestId("payment-panel")).toHaveCount(0);
 
+  await gotoDetail(page, "853928");
+  await page.getByTestId("cancel-order-button").click();
+  await expect(dialog).toContainText("Заказ оплачен. Возврат будет оформлен автоматически.");
+  await dialog.getByRole("button", { name: "Отменить заказ", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("order-progress")).toContainText("Заявка отменена");
+  await expect(page.getByTestId("payment-panel")).toContainText("Возврат");
+  await expect(page.getByTestId("cancel-order-button")).toHaveCount(0);
+
   await page.getByRole("link", { name: "Все заказы" }).click();
   await expect(page.locator('[data-testid=orders-page][data-hydrated="true"]')).toBeVisible();
   await expect(card(page, "853932").getByTestId("status-badge")).toContainText("Отменено");

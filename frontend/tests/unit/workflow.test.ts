@@ -63,6 +63,9 @@ describe("workflow presentation helpers", () => {
     expect(getPaymentDescription(makeOrder({ workflowStatus: "cancelled" }))).toContain("Оплата не требуется");
     expect(getPaymentDescription(makeOrder({ workflowStatus: "cancelled", paymentStatus: "paid" }))).toContain("Оплата уже получена");
     expect(getPaymentDescription(makeOrder({ workflowStatus: "cancelled", paymentStatus: "processing" }))).toContain("Платёж ещё обрабатывается");
+    expect(getPaymentDescription(makeOrder({ workflowStatus: "cancelled", paymentStatus: "refunded" }))).toContain(
+      "Возврат будет оформлен автоматически",
+    );
   });
 
   it("describes partial sourcing as preliminary", () => {
